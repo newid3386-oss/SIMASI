@@ -10,15 +10,15 @@ import { AdminPanelContext } from './useAdminPanel';
 const GeofenceMap = lazy(() => import('../GeofenceMap'));
 
 export default function SystemAdminTab({ ctx }: { ctx: AdminPanelContext }) {
-  const { profile, config, absensi, pengajuan, pegawai, libur, pengumuman, auditLogs, darkMode, onConfigUpdated, onQueueChanged, onTokenConnected, onToast, onRefresh, canManageAdmin, auditActionOptions, filteredAuditLogs, cardClass, inputClass, muted, handleExportAuditExcel, handleUseMyGpsForSchool, handleBackup, handleSaveConfig, savingConfig, configFormError, capturingSchoolGps, auditSearch, setAuditSearch, auditActionFilter, setAuditActionFilter, dailySchedule, setDailySchedule, scheduleOverrides, setScheduleOverrides, configForm, setConfigForm, logoDraft, setLogoDraft, stampDraft, setStampDraft, savingBranding, handleBrandingFileSelect, handleSaveBranding, archiveRetentionDays, setArchiveRetentionDays, archiveSummary, archiveExportedCutoff, setArchiveExportedCutoff, confirmArchiveDelete, setConfirmArchiveDelete, deletingArchive, handleExportArchiveJson, handleDeleteArchivedConfirm, qrGateConfig, onQrGateUpdated } = ctx;
+  const { profile, config, branding, absensi, pengajuan, pegawai, libur, pengumuman, auditLogs, darkMode, onConfigUpdated, onQueueChanged, onTokenConnected, onToast, onRefresh, canManageAdmin, auditActionOptions, filteredAuditLogs, cardClass, inputClass, muted, handleExportAuditExcel, handleUseMyGpsForSchool, handleBackup, handleSaveConfig, savingConfig, configFormError, capturingSchoolGps, auditSearch, setAuditSearch, auditActionFilter, setAuditActionFilter, dailySchedule, setDailySchedule, scheduleOverrides, setScheduleOverrides, configForm, setConfigForm, logoDraft, setLogoDraft, stampDraft, setStampDraft, savingBranding, handleBrandingFileSelect, handleSaveBranding, archiveRetentionDays, setArchiveRetentionDays, archiveSummary, archiveExportedCutoff, setArchiveExportedCutoff, confirmArchiveDelete, setConfirmArchiveDelete, deletingArchive, handleExportArchiveJson, handleDeleteArchivedConfirm, qrGateConfig, onQrGateUpdated } = ctx;
   return (
 <>
 {ctx.subTab === 'audit' && (
-        <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm overflow-x-auto space-y-4 ${cardClass}`}>
+        <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs overflow-x-auto space-y-4 ${cardClass}`}>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-lg font-bold">Riwayat Perubahan Sistem</h3>
-              <p className={`text-xs ${muted}`}>
+              <p className={`text-xs tabular-nums ${muted}`}>
                 Tercatat otomatis dan tidak dapat diubah atau dihapus. Menampilkan {filteredAuditLogs.length} dari {auditLogs.length} catatan.
               </p>
             </div>
@@ -61,7 +61,7 @@ export default function SystemAdminTab({ ctx }: { ctx: AdminPanelContext }) {
 
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className={`border-b uppercase ${darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-600'}`}>
+              <tr className={`border-b text-[11px] font-bold uppercase tracking-wider ${darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-600'}`}>
                 <th className="p-3">Waktu</th>
                 <th className="p-3">Pelaku</th>
                 <th className="p-3">Aksi</th>
@@ -79,7 +79,7 @@ export default function SystemAdminTab({ ctx }: { ctx: AdminPanelContext }) {
                 </tr>
               ) : (
                 filteredAuditLogs.map(log => (
-                  <tr key={log.logId} className={`border-b font-mono ${darkMode ? 'border-slate-800' : 'border-slate-100'}`}>
+                  <tr key={log.logId} className={`border-b font-mono tabular-nums ${darkMode ? 'border-slate-800' : 'border-slate-100'}`}>
                     <td className="p-3 whitespace-nowrap text-slate-500">
                       {formatAuditTimestamp(log.createdAt, config.timezone)}
                     </td>
@@ -115,7 +115,7 @@ export default function SystemAdminTab({ ctx }: { ctx: AdminPanelContext }) {
       )}
 {ctx.subTab === 'config' && (
         <div className="space-y-6 max-w-2xl">
-          <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-4 ${cardClass}`}>
+          <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-4 ${cardClass}`}>
             <h3 className="text-lg font-bold">Konfigurasi Sekolah, Jadwal & Toleransi Keterlambatan</h3>
             <form onSubmit={handleSaveConfig} className="space-y-4">
               <div>
@@ -420,7 +420,7 @@ export default function SystemAdminTab({ ctx }: { ctx: AdminPanelContext }) {
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>
-                      <tr className={`border-b text-left uppercase ${darkMode ? 'border-slate-700 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
+                      <tr className={`border-b text-left text-[11px] font-bold uppercase tracking-wider ${darkMode ? 'border-slate-700 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
                         <th className="py-2 pr-2">Hari</th>
                         <th className="py-2 px-2">Aktif</th>
                         <th className="py-2 px-2">Masuk</th>
@@ -543,7 +543,7 @@ export default function SystemAdminTab({ ctx }: { ctx: AdminPanelContext }) {
             </form>
           </div>
 
-          <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-4 ${cardClass}`}>
+          <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-4 ${cardClass}`}>
             <div>
               <h3 className="text-lg font-bold flex items-center gap-2">
                 <ImageIcon className="w-5 h-5 text-emerald-600" /> Logo Sekolah &amp; Stempel Resmi (PDF)
@@ -651,7 +651,7 @@ export default function SystemAdminTab({ ctx }: { ctx: AdminPanelContext }) {
             )}
           </div>
 
-          <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-4 ${cardClass}`}>
+          <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-4 ${cardClass}`}>
             <div>
               <h3 className="text-lg font-bold flex items-center gap-2">
                 <Archive className="w-5 h-5 text-emerald-600" /> Optimasi Foto &amp; Arsip Data Lama
@@ -662,21 +662,21 @@ export default function SystemAdminTab({ ctx }: { ctx: AdminPanelContext }) {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div className={`p-3 rounded-2xl border ${darkMode ? 'bg-slate-800/40 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
-                <p className={`uppercase font-bold ${muted}`}>Estimasi Media</p>
-                <p className="text-lg font-extrabold mt-0.5">{formatFileSizeKb(archiveSummary.estimatedTotalMediaBytes)}</p>
-                <p className={muted}>{archiveSummary.totalLoaded} catatan termuat</p>
+                <p className={`text-[11px] uppercase tracking-wider font-bold ${muted}`}>Estimasi Media</p>
+                <p className="text-lg font-extrabold mt-0.5 tabular-nums">{formatFileSizeKb(archiveSummary.estimatedTotalMediaBytes)}</p>
+                <p className={`tabular-nums ${muted}`}>{archiveSummary.totalLoaded} catatan termuat</p>
               </div>
               <div className={`p-3 rounded-2xl border ${darkMode ? 'bg-slate-800/40 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
-                <p className={`uppercase font-bold ${muted}`}>Rata-rata Selfie</p>
-                <p className="text-lg font-extrabold mt-0.5">
+                <p className={`text-[11px] uppercase tracking-wider font-bold ${muted}`}>Rata-rata Selfie</p>
+                <p className="text-lg font-extrabold mt-0.5 tabular-nums">
                   {archiveSummary.avgSelfieBytes > 0 ? formatFileSizeKb(archiveSummary.avgSelfieBytes) : '-'}
                 </p>
                 <p className={muted}>Target baru &le; 55 KB</p>
               </div>
               <div className={`p-3 rounded-2xl border ${darkMode ? 'bg-amber-950/30 border-amber-800' : 'bg-amber-50 border-amber-200'}`}>
-                <p className="uppercase font-bold text-amber-700 dark:text-amber-300">Siap Diarsipkan</p>
-                <p className="text-lg font-extrabold mt-0.5">{archiveSummary.oldRecordCount} data</p>
-                <p className={muted}>Sebelum {archiveSummary.cutoffDate}</p>
+                <p className="text-[11px] uppercase tracking-wider font-bold text-amber-700 dark:text-amber-300">Siap Diarsipkan</p>
+                <p className="text-lg font-extrabold mt-0.5 tabular-nums">{archiveSummary.oldRecordCount} data</p>
+                <p className={`tabular-nums ${muted}`}>Sebelum {archiveSummary.cutoffDate}</p>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -753,11 +753,12 @@ export default function SystemAdminTab({ ctx }: { ctx: AdminPanelContext }) {
             cardClass={cardClass}
             inputClass={inputClass}
             muted={muted}
+            schoolLogoData={branding.schoolLogoData}
             onToast={onToast}
             onRefresh={onRefresh}
           />
 
-          <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-3 ${cardClass}`}>
+          <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-3 ${cardClass}`}>
             <h3 className="text-lg font-bold flex items-center gap-2">
               <Database className="w-5 h-5 text-emerald-600" /> Cadangan Data Lengkap (JSON)
             </h3>

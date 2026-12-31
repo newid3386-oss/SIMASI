@@ -20,6 +20,7 @@ export interface OfflineAttendancePayload {
   catatan: string;
   device: string;
   verifiedByQrCode?: boolean;
+  qrVerificationMode?: 'ROTATING_30S' | 'DAILY_CODE';
   indoorFallbackConfirmed?: boolean;
   gpsNoteTag?: string;
 }
@@ -193,6 +194,7 @@ export async function flushOfflineAttendanceQueue(params: {
     existingToday: Absensi[];
     capturedAtIso?: string;
     verifiedByQrCode?: boolean;
+    qrVerificationMode?: 'ROTATING_30S' | 'DAILY_CODE';
     indoorFallbackConfirmed?: boolean;
     gpsNoteTag?: string;
     staffShifts?: StaffShiftOverride[];

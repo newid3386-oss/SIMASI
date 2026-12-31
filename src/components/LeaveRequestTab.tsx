@@ -613,7 +613,7 @@ export default function LeaveRequestTab({
 
   const cardClass = darkMode
     ? 'bg-slate-900 border-slate-800 text-slate-100'
-    : 'bg-white border-slate-200 text-slate-900';
+    : 'bg-white border-slate-200/90 text-slate-900';
   const inputClass = `w-full px-3.5 py-2.5 border rounded-xl text-sm ${
     darkMode ? 'bg-slate-800 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
   }`;
@@ -621,7 +621,7 @@ export default function LeaveRequestTab({
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
       {/* Top Sub-View Switcher */}
-      <div className={`rounded-3xl p-2 border shadow-sm grid grid-cols-2 gap-2 ${cardClass}`}>
+      <div className={`rounded-2xl p-1.5 border shadow-xs grid grid-cols-2 gap-1.5 ${cardClass}`}>
         <button
           type="button"
           onClick={() => {
@@ -629,7 +629,7 @@ export default function LeaveRequestTab({
             setKorFormError('');
             setKorFileError('');
           }}
-          className={`py-2.5 px-4 rounded-2xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition ${
+          className={`py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition ${
             mode === 'leave'
               ? 'bg-emerald-700 text-white shadow'
               : darkMode
@@ -656,9 +656,9 @@ export default function LeaveRequestTab({
             setLeaveFormError('');
             setLeaveFileError('');
           }}
-          className={`py-2.5 px-4 rounded-2xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition ${
+          className={`py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition ${
             mode === 'correction'
-              ? 'bg-emerald-700 text-white shadow'
+              ? 'bg-emerald-700 text-white shadow-xs'
               : darkMode
                 ? 'text-slate-300 hover:bg-slate-800'
                 : 'text-slate-700 hover:bg-slate-100'
@@ -668,7 +668,7 @@ export default function LeaveRequestTab({
           <span>Klaim Lupa Absen</span>
           {(korStatusCounts.MENUNGGU > 0 || unseenCorrections.length > 0) && (
             <span
-              className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+              className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${
                 mode === 'correction' ? 'bg-white text-emerald-800' : 'bg-sky-600 text-white'
               }`}
             >

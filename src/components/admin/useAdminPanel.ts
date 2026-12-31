@@ -51,6 +51,7 @@ import {
   Pengajuan,
   Pengumuman,
   QrGateConfig,
+  RekapPeriodType,
   ScheduleOverride,
   SchoolBranding,
   SchoolConfig,
@@ -65,6 +66,7 @@ import {
   buildEmployeeDisciplineRanking,
   buildLatePatternAlerts,
   buildMonthlyRekap,
+  buildPeriodRekap,
   buildPersonalCalendarMonth,
   buildPersonalCheckoutReminderWhatsAppMessage,
   buildPersonalReminderWhatsAppMessage,
@@ -85,6 +87,7 @@ import {
   getAnnouncementReadStats,
   getEffectiveDaySchedule,
   getLocalDateAndTime,
+  getPeriodMonths,
   isAdminRole,
   isManagementRole,
   isSuperAdminRole,
@@ -220,6 +223,9 @@ export function useAdminPanel(props: AdminPanelProps) {
     [config, staffShifts, profile.uid, profile.nama]
   );
   const [selectedMonth, setSelectedMonth] = useState(todayInfo.bulan);
+  const [rekapPeriodMode, setRekapPeriodMode] = useState<RekapPeriodType>('BULANAN');
+  const [rekapYear, setRekapYear] = useState(() => todayInfo.bulan.slice(0, 4));
+  const [loadingPeriodBatch, setLoadingPeriodBatch] = useState(false);
   const [selectedAbsen, setSelectedAbsen] = useState<Absensi | null>(null);
   const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({});
 
@@ -634,9 +640,24 @@ export function useAdminPanel(props: AdminPanelProps) {
     [config]
   );
 
-  const rekapRows = useMemo(
+  const periodMeta = useMemo(
     () =>
-      buildMonthlyRekap(
+      getPeriodMonths(
+        rekapPeriodMode === 'BULANAN' ? selectedMonth.slice(0, 4) : rekapYear,
+        rekapPeriodMode,
+        selectedMonth
+      ),
+    [rekapPeriodMode, rekapYear, selectedMonth]
+  );
+
+  const unloadedPeriodMonths = useMemo(() => {
+    if (!loadedMonths.length) return [];
+    return periodMeta.months.filter(m => m <= todayInfo.bulan && !loadedMonths.includes(m));
+  }, [periodMeta.months, todayInfo.bulan, loadedMonths]);
+
+  const rekapRows = useMemo(() => {
+    if (rekapPeriodMode === 'BULANAN') {
+      return buildMonthlyRekap(
         pegawai,
         absensi,
         pengajuan,
@@ -647,20 +668,34 @@ export function useAdminPanel(props: AdminPanelProps) {
         config.jamPulang,
         config.scheduleOverrides,
         staffShifts
-      ),
-    [
-      pegawai,
-      absensi,
-      pengajuan,
-      selectedMonth,
-      libur,
-      effectiveDailySchedule,
-      todayInfo.tanggal,
-      config.jamPulang,
-      config.scheduleOverrides,
+      );
+    }
+    return buildPeriodRekap({
+      pegawaiList: pegawai,
+      absensiList: absensi,
+      pengajuanList: pengajuan,
+      months: periodMeta.months,
+      liburList: libur,
+      dailySchedule: effectiveDailySchedule,
+      todayStr: todayInfo.tanggal,
+      defaultJamPulang: config.jamPulang,
+      scheduleOverrides: config.scheduleOverrides,
       staffShifts
-    ]
-  );
+    });
+  }, [
+    rekapPeriodMode,
+    periodMeta.months,
+    pegawai,
+    absensi,
+    pengajuan,
+    selectedMonth,
+    libur,
+    effectiveDailySchedule,
+    todayInfo.tanggal,
+    config.jamPulang,
+    config.scheduleOverrides,
+    staffShifts
+  ]);
 
   const insightsReport = useMemo(
     () =>
@@ -703,6 +738,10 @@ export function useAdminPanel(props: AdminPanelProps) {
       total > 0
         ? Math.round(disciplineRanking.reduce((sum, r) => sum + r.persentase, 0) / total)
         : 0;
+    const avgDisciplineScore =
+      total > 0
+        ? Math.round(disciplineRanking.reduce((sum, r) => sum + r.skorDisiplin, 0) / total)
+        : 0;
     const totalLateMinutes = disciplineRanking.reduce(
       (sum, r) => sum + r.totalTerlambatMenit,
       0
@@ -710,7 +749,7 @@ export function useAdminPanel(props: AdminPanelProps) {
     const perfectOnTimeCount = disciplineRanking.filter(
       r => r.totalHadir > 0 && r.terlambat === 0 && r.totalAlpa === 0
     ).length;
-    return { total, avgAttendance, totalLateMinutes, perfectOnTimeCount };
+    return { total, avgAttendance, avgDisciplineScore, totalLateMinutes, perfectOnTimeCount };
   }, [disciplineRanking]);
 
   const filteredAbsensiLogs = useMemo(
@@ -1004,9 +1043,13 @@ export function useAdminPanel(props: AdminPanelProps) {
   const handleExportExcel = async () => {
     try {
       const { downloadMonthlyExcel } = await import('../../utils/exports');
-      downloadMonthlyExcel(filteredRekapRows, absensi, selectedMonth, config.schoolName);
+      downloadMonthlyExcel(filteredRekapRows, absensi, selectedMonth, config.schoolName, {
+        months: periodMeta.months,
+        periodLabel: periodMeta.label,
+        fileCode: periodMeta.shortCode
+      });
       onToast(
-        `File Excel (.xlsx) periode ${selectedMonth} (${filteredRekapRows.length} pegawai) berhasil diunduh.`,
+        `File Excel (.xlsx) periode ${periodMeta.label} (${filteredRekapRows.length} pegawai) berhasil diunduh.`,
         'success'
       );
     } catch (error) {
@@ -1023,10 +1066,14 @@ export function useAdminPanel(props: AdminPanelProps) {
         config,
         profile.nama,
         kepsekRecord?.nama || 'Kepala Sekolah',
-        branding
+        branding,
+        {
+          periodLabel: periodMeta.label,
+          fileCode: periodMeta.shortCode
+        }
       );
       onToast(
-        `Laporan PDF resmi periode ${selectedMonth} (${filteredRekapRows.length} pegawai) berhasil diunduh.`,
+        `Laporan PDF resmi periode ${periodMeta.label} (${filteredRekapRows.length} pegawai) berhasil diunduh.`,
         'success'
       );
     } catch (error) {
@@ -1195,9 +1242,14 @@ export function useAdminPanel(props: AdminPanelProps) {
   const handleExportDisciplineExcel = async () => {
     try {
       const { downloadDisciplineExcel } = await import('../../utils/exports');
-      downloadDisciplineExcel(disciplineRanking, selectedMonth, config.schoolName);
+      downloadDisciplineExcel(
+        disciplineRanking,
+        periodMeta.label,
+        config.schoolName,
+        periodMeta.shortCode
+      );
       onToast(
-        `Rekap disiplin pegawai Excel (${disciplineRanking.length} pegawai, ${selectedMonth}) berhasil diunduh.`,
+        `Rekap disiplin pegawai Excel (${disciplineRanking.length} pegawai, ${periodMeta.label}) berhasil diunduh.`,
         'success'
       );
     } catch (error) {
@@ -1936,7 +1988,8 @@ export function useAdminPanel(props: AdminPanelProps) {
   );
 
   const handleCopyCoachingMessage = async (alert: LatePatternAlert) => {
-    const text = buildDisciplineCoachingWhatsAppMessage(config.schoolName, selectedMonth, alert);
+    const periodLabel = rekapPeriodMode === 'BULANAN' ? selectedMonth : periodMeta.label;
+    const text = buildDisciplineCoachingWhatsAppMessage(config.schoolName, periodLabel, alert);
     await copyTextToClipboard(text, `pembinaan untuk ${alert.nama}`, `coaching_${alert.pegawaiId}`);
   };
 
@@ -2091,6 +2144,18 @@ export function useAdminPanel(props: AdminPanelProps) {
 
   const isSelectedMonthLoaded =
     !loadedMonths.length || loadedMonths.includes(selectedMonth);
+
+  const handleLoadPeriodMonths = async () => {
+    if (!onLoadMonthAbsensi || loadingPeriodBatch || unloadedPeriodMonths.length === 0) return;
+    setLoadingPeriodBatch(true);
+    try {
+      for (const month of unloadedPeriodMonths) {
+        await onLoadMonthAbsensi(month);
+      }
+    } finally {
+      setLoadingPeriodBatch(false);
+    }
+  };
 
   const resetShiftForm = () => {
     setShiftForm({
@@ -2647,7 +2712,15 @@ export function useAdminPanel(props: AdminPanelProps) {
     setScheduleOverrides,
     configForm,
     setConfigForm,
-    isSelectedMonthLoaded
+    isSelectedMonthLoaded,
+    rekapPeriodMode,
+    setRekapPeriodMode,
+    rekapYear,
+    setRekapYear,
+    periodMeta,
+    unloadedPeriodMonths,
+    loadingPeriodBatch,
+    handleLoadPeriodMonths
   };
 }
 

@@ -356,10 +356,10 @@ export default function PersonalProfileTab({
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Left 2 Columns: Personal Monthly Attendance Calendar */}
       <div className="lg:col-span-2 space-y-6">
-        <div className={`rounded-3xl p-6 border shadow-sm space-y-5 ${cardClass}`}>
+        <div className={`rounded-2xl p-5 sm:p-6 border shadow-xs space-y-5 ${cardClass}`}>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 className="text-xl font-bold flex items-center gap-2">
+              <h2 className="text-xl font-extrabold tracking-tight flex items-center gap-2">
                 <Calendar className="w-5 h-5 text-emerald-600" />
                 Kalender Kehadiran Pribadi
               </h2>
@@ -376,21 +376,21 @@ export default function PersonalProfileTab({
                 type="month"
                 value={selectedMonth}
                 onChange={e => setSelectedMonth(e.target.value)}
-                className={`px-3 py-2 border rounded-xl text-xs font-bold ${
+                className={`px-3 py-2 border rounded-xl text-xs font-bold font-mono tabular-nums ${
                   darkMode ? 'bg-slate-800 border-slate-700 text-white' : 'bg-white border-slate-300'
                 }`}
               />
               <button
                 type="button"
                 onClick={handleDownloadExcel}
-                className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
+                className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition"
               >
                 <FileSpreadsheet className="w-4 h-4" /> Excel
               </button>
               <button
                 type="button"
                 onClick={handleDownloadPdf}
-                className="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
+                className="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition"
               >
                 <Download className="w-4 h-4" /> PDF
               </button>
@@ -399,7 +399,7 @@ export default function PersonalProfileTab({
                 onClick={handleDownloadCardPdf}
                 disabled={downloadingCardPdf}
                 title="Unduh Kartu Kehadiran Bulanan Resmi (PDF)"
-                className="px-3.5 py-2 bg-teal-700 hover:bg-teal-800 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
+                className="px-3.5 py-2 bg-teal-700 hover:bg-teal-800 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition"
               >
                 <FileText className="w-4 h-4" /> {downloadingCardPdf ? 'Membuat PDF...' : 'Kartu PDF'}
               </button>
@@ -408,35 +408,35 @@ export default function PersonalProfileTab({
 
           {/* Monthly KPIs */}
           <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 text-center tabular-nums">
-            <div className={`p-3 rounded-2xl border ${darkMode ? 'bg-slate-800/60 border-slate-700' : 'bg-emerald-50 border-emerald-100'}`}>
-              <p className="text-[11px] font-bold uppercase text-emerald-600">Hadir</p>
+            <div className={`p-3 rounded-xl border ${darkMode ? 'bg-slate-800/50 border-slate-800' : 'bg-slate-50/75 border-slate-200/80'}`}>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Hadir</p>
               <p className="text-lg font-extrabold">{s.hadir}/{s.workingDays}</p>
             </div>
-            <div className={`p-3 rounded-2xl border ${darkMode ? 'bg-slate-800/60 border-slate-700' : 'bg-teal-50 border-teal-100'}`}>
-              <p className="text-[11px] font-bold uppercase text-teal-600">Tepat</p>
+            <div className={`p-3 rounded-xl border ${darkMode ? 'bg-slate-800/50 border-slate-800' : 'bg-slate-50/75 border-slate-200/80'}`}>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400">Tepat</p>
               <p className="text-lg font-extrabold">{s.tepatWaktu}</p>
             </div>
-            <div className={`p-3 rounded-2xl border ${darkMode ? 'bg-slate-800/60 border-slate-700' : 'bg-amber-50 border-amber-100'}`}>
-              <p className="text-[11px] font-bold uppercase text-amber-600">Telat</p>
+            <div className={`p-3 rounded-xl border ${darkMode ? 'bg-slate-800/50 border-slate-800' : 'bg-slate-50/75 border-slate-200/80'}`}>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Telat</p>
               <p className="text-lg font-extrabold">{s.terlambat}</p>
             </div>
-            <div className={`p-3 rounded-2xl border ${darkMode ? 'bg-slate-800/60 border-slate-700' : 'bg-sky-50 border-sky-100'}`}>
-              <p className="text-[11px] font-bold uppercase text-sky-600">Izin/Cuti</p>
+            <div className={`p-3 rounded-xl border ${darkMode ? 'bg-slate-800/50 border-slate-800' : 'bg-slate-50/75 border-slate-200/80'}`}>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">Izin/Cuti</p>
               <p className="text-lg font-extrabold">{s.izin}</p>
             </div>
-            <div className={`p-3 rounded-2xl border ${darkMode ? 'bg-slate-800/60 border-slate-700' : 'bg-indigo-50 border-indigo-100'}`}>
-              <p className="text-[11px] font-bold uppercase text-indigo-600">Jam Kerja</p>
+            <div className={`p-3 rounded-xl border ${darkMode ? 'bg-slate-800/50 border-slate-800' : 'bg-slate-50/75 border-slate-200/80'}`}>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Jam Kerja</p>
               <p className="text-lg font-extrabold">{formatWorkDuration(s.totalKerjaMenit)}</p>
             </div>
-            <div className={`p-3 rounded-2xl border ${darkMode ? 'bg-slate-800/60 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
-              <p className="text-[11px] font-bold uppercase text-emerald-600">Disiplin</p>
+            <div className={`p-3 rounded-xl border ${darkMode ? 'bg-slate-800/50 border-slate-800' : 'bg-slate-50/75 border-slate-200/80'}`}>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Disiplin</p>
               <p className="text-lg font-extrabold">{s.persentase}%</p>
             </div>
           </div>
 
           {/* Streak & Custom Shift Summary */}
           <div
-            className={`rounded-2xl p-3.5 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            className={`rounded-xl p-3.5 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
               darkMode
                 ? 'bg-emerald-950/30 border-emerald-800/70 text-emerald-100'
                 : 'bg-emerald-50/70 border-emerald-200 text-emerald-950'

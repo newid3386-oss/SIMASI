@@ -144,7 +144,7 @@ export default function PegawaiImportPanel({
   const validCount = parsed ? parsed.validCreateCount + parsed.validUpdateCount : 0;
 
   return (
-    <div className={`rounded-3xl p-5 sm:p-6 border shadow-sm space-y-4 ${cardBg}`}>
+    <div className={`rounded-2xl p-5 sm:p-6 border shadow-xs space-y-4 ${cardBg}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h4 className="font-bold text-base inline-flex items-center gap-2">
@@ -237,7 +237,7 @@ export default function PegawaiImportPanel({
 
           <div className="overflow-x-auto max-h-64 rounded-2xl border border-slate-200 dark:border-slate-700">
             <table className="w-full text-left border-collapse text-xs">
-              <thead className={darkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'}>
+              <thead className={`text-[11px] font-bold uppercase tracking-wider ${darkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'}`}>
                 <tr>
                   <th className="p-2.5">Baris</th>
                   <th className="p-2.5">Nama</th>

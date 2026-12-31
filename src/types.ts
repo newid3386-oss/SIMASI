@@ -252,6 +252,10 @@ export interface AuditLog {
   createdAt?: unknown;
 }
 
+export type DisciplinePredicate = 'Sangat Baik' | 'Baik' | 'Cukup' | 'Perlu Pembinaan';
+
+export type RekapPeriodType = 'BULANAN' | 'SEMESTER_GENAP' | 'SEMESTER_GANJIL' | 'TAHUNAN';
+
 export interface RekapRow {
   pegawaiId: string;
   nama: string;
@@ -270,6 +274,8 @@ export interface RekapRow {
   rataRataKerjaMenit?: number;
   pulangCepatCount?: number;
   totalPulangCepatMenit?: number;
+  skorDisiplin?: number;
+  predikatDisiplin?: DisciplinePredicate;
 }
 
 export type TodayMonitoringStatus =

@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useRef } from 'react';
 import { AlertCircle, ChevronLeft, ChevronRight, FileSpreadsheet, Plus, Printer, Search, Trash2, ZoomIn } from 'lucide-react';
 import { createManualAttendanceCorrection } from '../../services/firestoreService';
 import { getLocalDateAndTime } from '../../utils/attendance';
-import { extractActionErrorMessage, validateQuickCorrectionForm } from '../../utils/opsTools';
+import { extractActionErrorMessage, extractDeviceTag, validateQuickCorrectionForm } from '../../utils/opsTools';
 import { AdminPanelContext } from './useAdminPanel';
 
 const GeofenceMap = lazy(() => import('../GeofenceMap'));
@@ -11,11 +11,11 @@ export default function AbsensiLogTab({ ctx }: { ctx: AdminPanelContext }) {
   const { profile, config, staffShifts, absensi, pegawai, darkMode, onRefresh, onToast, todayInfo, todaySchedule, canManageAdmin, filteredAbsensiLogs, absensiFilterSummary, paginatedAbsensi, cardClass, inputClass, muted, handlePrintProofPdf, handleExportAbsensiExcel, handleDeleteAbsenConfirm, selectedAbsen, setSelectedAbsen, logSearch, setLogSearch, logDateFrom, setLogDateFrom, logDateTo, setLogDateTo, logJenis, setLogJenis, logStatus, setLogStatus, logLokasi, setLogLokasi, setLogPage, pendingDeleteAbsen, setPendingDeleteAbsen, deletingAbsen, setZoomMedia, showManualForm, setShowManualForm, manualSaving, setManualSaving, manualFormError, setManualFormError, manualForm, setManualForm } = ctx;
   const manualLockRef = useRef(false);
   return (
-        <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-5 ${cardClass}`}>
+        <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-5 ${cardClass}`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-lg font-bold">Log Kehadiran & Riwayat Koordinat GPS</h3>
-              <p className={`text-xs ${muted}`}>
+              <p className={`text-xs tabular-nums ${muted}`}>
                 Klik Detail untuk membuka peta GPS, zoom foto/tanda tangan, atau cetak bukti PDF. Menampilkan {paginatedAbsensi.totalItems} catatan tersaring.
               </p>
             </div>
@@ -24,7 +24,7 @@ export default function AbsensiLogTab({ ctx }: { ctx: AdminPanelContext }) {
                 type="button"
                 onClick={handleExportAbsensiExcel}
                 disabled={filteredAbsensiLogs.length === 0}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
+                className="px-4 py-2 bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-xs"
               >
                 <FileSpreadsheet className="w-4 h-4" /> Ekspor Excel (.xlsx)
               </button>
@@ -32,7 +32,7 @@ export default function AbsensiLogTab({ ctx }: { ctx: AdminPanelContext }) {
                 <button
                   type="button"
                   onClick={() => setShowManualForm(v => !v)}
-                  className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
+                  className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-xs"
                 >
                   <Plus className="w-4 h-4" />
                   {showManualForm ? 'Tutup Form Koreksi' : 'Input Koreksi Manual'}
@@ -205,9 +205,21 @@ export default function AbsensiLogTab({ ctx }: { ctx: AdminPanelContext }) {
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="font-bold text-sm">
-                  {selectedAbsen.nama} — {selectedAbsen.jenis} ({selectedAbsen.tanggal} {selectedAbsen.waktuLokal})
-                </h4>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h4 className="font-bold text-sm tabular-nums">
+                    {selectedAbsen.nama} — {selectedAbsen.jenis} ({selectedAbsen.tanggal} {selectedAbsen.waktuLokal})
+                  </h4>
+                  {selectedAbsen.catatan?.includes('[QR Dinamis 30d]') && (
+                    <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-teal-100 text-teal-800">
+                      QR Dinamis 30d
+                    </span>
+                  )}
+                  {extractDeviceTag(selectedAbsen.device) && (
+                    <span className="px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold bg-slate-200 text-slate-700">
+                      DEV:{extractDeviceTag(selectedAbsen.device)}
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -374,7 +386,7 @@ export default function AbsensiLogTab({ ctx }: { ctx: AdminPanelContext }) {
                   </button>
                 )}
               </div>
-              <div className={`text-xs flex flex-wrap gap-3 ${muted}`}>
+              <div className={`text-xs flex flex-wrap gap-3 tabular-nums ${muted}`}>
                 <span>
                   Tersaring: <strong className="text-emerald-600">{absensiFilterSummary.total}</strong>
                 </span>
@@ -491,7 +503,7 @@ export default function AbsensiLogTab({ ctx }: { ctx: AdminPanelContext }) {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className={`border-b text-xs uppercase ${darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-600'}`}>
+                <tr className={`border-b text-[11px] font-bold uppercase tracking-wider ${darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-600'}`}>
                   <th className="p-3">Tanggal & Jam</th>
                   <th className="p-3">Pegawai</th>
                   <th className="p-3">Jenis</th>
@@ -510,19 +522,38 @@ export default function AbsensiLogTab({ ctx }: { ctx: AdminPanelContext }) {
                     </td>
                   </tr>
                 ) : (
-                  paginatedAbsensi.items.map(a => (
+                  paginatedAbsensi.items.map(a => {
+                    const devTag = extractDeviceTag(a.device);
+                    const isDynamicQr = Boolean(a.catatan?.includes('[QR Dinamis 30d]'));
+                    return (
                     <tr
                       key={a.absenId}
                       className={`border-b ${darkMode ? 'border-slate-800 hover:bg-slate-800/40' : 'border-slate-100 hover:bg-slate-50'}`}
                     >
-                      <td className="p-3 text-xs font-mono">
+                      <td className="p-3 text-xs font-mono tabular-nums">
                         {a.tanggal} {a.waktuLokal}
                       </td>
-                      <td className="p-3 font-semibold">{a.nama}</td>
+                      <td className="p-3">
+                        <div className="font-semibold">{a.nama}</div>
+                        {(isDynamicQr || devTag) && (
+                          <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                            {isDynamicQr && (
+                              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-teal-100 text-teal-800">
+                                QR 30d
+                              </span>
+                            )}
+                            {devTag && (
+                              <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono ${darkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'}`}>
+                                DEV:{devTag}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </td>
                       <td className="p-3 text-xs font-bold">{a.jenis}</td>
                       <td className="p-3">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-xs font-bold ${
+                          className={`px-2 py-0.5 rounded-lg text-xs font-bold tabular-nums ${
                             a.statusKehadiran === 'TERLAMBAT'
                               ? 'bg-amber-100 text-amber-800'
                               : a.statusKehadiran === 'TEPAT_WAKTU'
@@ -537,7 +568,7 @@ export default function AbsensiLogTab({ ctx }: { ctx: AdminPanelContext }) {
                               : 'Pulang'}
                         </span>
                       </td>
-                      <td className="p-3 text-xs font-mono">{a.jarakM} m</td>
+                      <td className="p-3 text-xs font-mono tabular-nums">{a.jarakM} m</td>
                       <td className="p-3 text-right">
                         <div className="inline-flex items-center justify-end gap-1.5">
                           <button
@@ -561,14 +592,15 @@ export default function AbsensiLogTab({ ctx }: { ctx: AdminPanelContext }) {
                         </div>
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
 
           {paginatedAbsensi.totalItems > 0 && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 text-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 text-xs tabular-nums">
               <p className={muted}>
                 Menampilkan <strong>{paginatedAbsensi.startIndex}</strong>–<strong>{paginatedAbsensi.endIndex}</strong> dari{' '}
                 <strong>{paginatedAbsensi.totalItems}</strong> catatan

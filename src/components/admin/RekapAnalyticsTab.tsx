@@ -1,6 +1,13 @@
 import React, { lazy, Suspense } from 'react';
-import { AlertCircle, AlertTriangle, Award, Copy, Download, FileSpreadsheet, Flame, Lock, MessageSquare, Printer, RefreshCw, Search, Unlock } from 'lucide-react';
-import { buildDisciplineCoachingWhatsAppMessage, formatWorkDuration, DisciplineSortMode } from '../../utils/attendance';
+import { AlertCircle, AlertTriangle, Award, Copy, Download, FileSpreadsheet, Flame, Lock, MessageSquare, Printer, RefreshCw, Search, ShieldCheck, Unlock } from 'lucide-react';
+import { DisciplinePredicate, RekapPeriodType } from '../../types';
+import {
+  buildDisciplineCoachingWhatsAppMessage,
+  computeDisciplineScore,
+  DisciplineSortMode,
+  formatWorkDuration,
+  getDisciplinePredicate
+} from '../../utils/attendance';
 import { buildWhatsAppDirectUrl } from '../../utils/opsTools';
 import { AdminPanelContext } from './useAdminPanel';
 
@@ -14,11 +21,180 @@ const UnitComparisonChart = lazy(() =>
   import('../AnalyticsCharts').then(m => ({ default: m.UnitComparisonChart }))
 );
 
+function getDisciplineBadgeClass(predikat: DisciplinePredicate, darkMode: boolean): string {
+  switch (predikat) {
+    case 'Sangat Baik':
+      return darkMode
+        ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-800'
+        : 'bg-emerald-100 text-emerald-800 border border-emerald-200';
+    case 'Baik':
+      return darkMode
+        ? 'bg-sky-950/70 text-sky-300 border border-sky-800'
+        : 'bg-sky-100 text-sky-800 border border-sky-200';
+    case 'Cukup':
+      return darkMode
+        ? 'bg-amber-950/70 text-amber-300 border border-amber-800'
+        : 'bg-amber-100 text-amber-800 border border-amber-200';
+    default:
+      return darkMode
+        ? 'bg-rose-950/70 text-rose-300 border border-rose-800'
+        : 'bg-rose-100 text-rose-800 border border-rose-200';
+  }
+}
+
 export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
-  const { config, pegawai, darkMode, unitOptions, rekapRows, filteredRekapRows, disciplineRanking, disciplineStats, latePatternAlerts, insightsReport, handleCopyCoachingMessage, pegawaiStatusCounts, dailyTrends, annualTrends, unitStats, cardClass, inputClass, muted, handleExportExcel, handleExportPdf, handleExportEmployeePdf, handleExportEmployeeCardPdf, handleExportBulkCardsPdf, handleExportDisciplineExcel, handleExportBlankSheetPdf, selectedMonth, setSelectedMonth, rekapSearch, setRekapSearch, rekapUnit, setRekapUnit, rekapCondition, setRekapCondition, disciplineUnit, setDisciplineUnit, disciplineSort, setDisciplineSort, showBlankSheetForm, setShowBlankSheetForm, blankSheetError, blankSheetForm, setBlankSheetForm, isSelectedMonthLoaded, loadingMonth, onLoadMonthAbsensi, isSelectedMonthLocked, savingPeriodLock, confirmUnlockPeriod, setConfirmUnlockPeriod, handleTogglePeriodLock, exportingCardId, exportingBulkCards } = ctx;
+  const {
+    config,
+    pegawai,
+    darkMode,
+    todayInfo,
+    unitOptions,
+    rekapRows,
+    filteredRekapRows,
+    disciplineRanking,
+    disciplineStats,
+    latePatternAlerts,
+    insightsReport,
+    handleCopyCoachingMessage,
+    pegawaiStatusCounts,
+    dailyTrends,
+    annualTrends,
+    unitStats,
+    cardClass,
+    inputClass,
+    muted,
+    handleExportExcel,
+    handleExportPdf,
+    handleExportEmployeePdf,
+    handleExportEmployeeCardPdf,
+    handleExportBulkCardsPdf,
+    handleExportDisciplineExcel,
+    handleExportBlankSheetPdf,
+    selectedMonth,
+    setSelectedMonth,
+    rekapPeriodMode,
+    setRekapPeriodMode,
+    rekapYear,
+    setRekapYear,
+    periodMeta,
+    unloadedPeriodMonths,
+    loadingPeriodBatch,
+    handleLoadPeriodMonths,
+    rekapSearch,
+    setRekapSearch,
+    rekapUnit,
+    setRekapUnit,
+    rekapCondition,
+    setRekapCondition,
+    disciplineUnit,
+    setDisciplineUnit,
+    disciplineSort,
+    setDisciplineSort,
+    showBlankSheetForm,
+    setShowBlankSheetForm,
+    blankSheetError,
+    blankSheetForm,
+    setBlankSheetForm,
+    isSelectedMonthLoaded,
+    loadingMonth,
+    onLoadMonthAbsensi,
+    isSelectedMonthLocked,
+    savingPeriodLock,
+    confirmUnlockPeriod,
+    setConfirmUnlockPeriod,
+    handleTogglePeriodLock,
+    exportingCardId,
+    exportingBulkCards
+  } = ctx;
+
   const criticalAlertCount = latePatternAlerts.filter(a => a.severity === 'KRITIS').length;
   const warningAlertCount = latePatternAlerts.filter(a => a.severity === 'WASPADA').length;
   const phoneByPegawaiId = new Map(pegawai.map(p => [p.pegawaiId, p.telepon || '']));
+  const currentYearNum = Number(todayInfo.bulan.slice(0, 4)) || 2026;
+  const yearOptions = [
+    String(currentYearNum - 2),
+    String(currentYearNum - 1),
+    String(currentYearNum),
+    String(currentYearNum + 1)
+  ];
+  const displayPeriodLabel = rekapPeriodMode === 'BULANAN' ? selectedMonth : periodMeta.label;
+
+  const renderPeriodControls = (idPrefix: string) => (
+    <>
+      <select
+        aria-label="Jenis periode rekap"
+        value={rekapPeriodMode}
+        onChange={e => setRekapPeriodMode(e.target.value as RekapPeriodType)}
+        className={`px-3 py-2 border rounded-xl text-xs font-bold ${
+          darkMode ? 'bg-slate-800 border-slate-700 text-white' : 'bg-white border-slate-300'
+        }`}
+      >
+        <option value="BULANAN">Bulanan</option>
+        <option value="SEMESTER_GENAP">Semester Genap (Jan–Jun)</option>
+        <option value="SEMESTER_GANJIL">Semester Ganjil (Jul–Des)</option>
+        <option value="TAHUNAN">Tahunan (Jan–Des)</option>
+      </select>
+      {rekapPeriodMode === 'BULANAN' ? (
+        <>
+          <label htmlFor={`${idPrefix}-month`} className="sr-only">
+            Pilih Bulan Rekap
+          </label>
+          <input
+            id={`${idPrefix}-month`}
+            type="month"
+            aria-label="Pilih bulan rekap"
+            value={selectedMonth}
+            onChange={e => setSelectedMonth(e.target.value)}
+            className={`px-3 py-2 border rounded-xl text-xs font-bold tabular-nums ${
+              darkMode ? 'bg-slate-800 border-slate-700 text-white' : 'bg-white border-slate-300'
+            }`}
+          />
+          {onLoadMonthAbsensi && !isSelectedMonthLoaded && (
+            <button
+              type="button"
+              disabled={loadingMonth}
+              onClick={() => void onLoadMonthAbsensi(selectedMonth)}
+              className="px-3 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow-xs"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingMonth ? 'animate-spin' : ''}`} />
+              {loadingMonth ? 'Memuat...' : 'Muat Arsip Bulan Ini'}
+            </button>
+          )}
+        </>
+      ) : (
+        <>
+          <select
+            aria-label="Pilih tahun periode rekap"
+            value={rekapYear}
+            onChange={e => setRekapYear(e.target.value)}
+            className={`px-3 py-2 border rounded-xl text-xs font-bold tabular-nums ${
+              darkMode ? 'bg-slate-800 border-slate-700 text-white' : 'bg-white border-slate-300'
+            }`}
+          >
+            {yearOptions.map(yr => (
+              <option key={yr} value={yr}>
+                Tahun {yr}
+              </option>
+            ))}
+          </select>
+          {onLoadMonthAbsensi && unloadedPeriodMonths.length > 0 && (
+            <button
+              type="button"
+              disabled={loadingPeriodBatch || loadingMonth}
+              onClick={() => void handleLoadPeriodMonths()}
+              className="px-3 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingPeriodBatch ? 'animate-spin' : ''}`} />
+              {loadingPeriodBatch
+                ? 'Memuat Arsip...'
+                : `Muat Arsip (${unloadedPeriodMonths.length} bln)`}
+            </button>
+          )}
+        </>
+      )}
+    </>
+  );
+
   const renderAlertsBanner = () =>
     latePatternAlerts.length > 0 ? (
       <div
@@ -33,10 +209,10 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
             <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
             <div>
               <h4 className="font-bold text-sm">
-                Peringatan Tren Disiplin Bulan Ini ({selectedMonth})
+                Peringatan Tren Disiplin ({displayPeriodLabel})
               </h4>
               <p className="text-xs opacity-85">
-                {criticalAlertCount} perlu tindak lanjut segera • {warningAlertCount} dalam pengawasan (telat &ge; 3x, &ge; 30 menit, atau ada hari alpa).
+                {criticalAlertCount} perlu tindak lanjut segera &bull; {warningAlertCount} dalam pengawasan (telat &ge; 3x, &ge; 30 menit, atau ada hari alpa).
               </p>
             </div>
           </div>
@@ -44,21 +220,23 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           {latePatternAlerts.slice(0, 6).map(alert => {
             const directPhone = phoneByPegawaiId.get(alert.pegawaiId) || '';
-            const coachingText = buildDisciplineCoachingWhatsAppMessage(config.schoolName, selectedMonth, alert);
+            const coachingText = buildDisciplineCoachingWhatsAppMessage(
+              config.schoolName,
+              displayPeriodLabel,
+              alert
+            );
             const waUrl = buildWhatsAppDirectUrl(directPhone, coachingText);
             return (
               <div
                 key={alert.pegawaiId}
                 className={`rounded-xl p-3 border flex items-start justify-between gap-2 ${
-                  darkMode
-                    ? 'bg-slate-900/70 border-slate-700'
-                    : 'bg-white border-amber-200'
+                  darkMode ? 'bg-slate-900/70 border-slate-700' : 'bg-white border-amber-200'
                 }`}
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold text-white ${
+                      className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold text-white ${
                         alert.severity === 'KRITIS' ? 'bg-red-600' : 'bg-amber-500'
                       }`}
                     >
@@ -74,7 +252,9 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
                     type="button"
                     onClick={() => void handleCopyCoachingMessage(alert)}
                     className={`px-2 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 border whitespace-nowrap ${
-                      darkMode ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700' : 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200'
+                      darkMode
+                        ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
+                        : 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200'
                     }`}
                     title="Salin pesan pembinaan"
                   >
@@ -103,109 +283,96 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
         )}
       </div>
     ) : null;
+
   return (
-<>
+    <>
       {ctx.subTab === 'rekap' && (
-        <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-5 ${cardClass}`}>
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-5 ${cardClass}`}>
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
             <div>
-              <h3 className="text-lg font-bold">Rekapitulasi Kehadiran Bulanan</h3>
+              <h3 className="text-lg font-bold tracking-tight">
+                {rekapPeriodMode === 'BULANAN'
+                  ? 'Rekapitulasi Kehadiran Bulanan'
+                  : `Rekapitulasi Kehadiran — ${periodMeta.label}`}
+              </h3>
               <p className={`text-xs ${muted}`}>
-                Mencakup hitungan tepat waktu, terlambat, total menit keterlambatan, dan ekspor file XLSX & PDF asli.
+                Mencakup hitungan hadir, tepat waktu, terlambat, skor disiplin otomatis (0–100), serta ekspor XLSX &amp; PDF resmi.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor="rekap-month" className="sr-only">
-                Pilih Bulan Rekap
-              </label>
-              <input
-                id="rekap-month"
-                type="month"
-                value={selectedMonth}
-                onChange={e => setSelectedMonth(e.target.value)}
-                className={`px-3 py-2 border rounded-xl text-xs font-bold ${
-                  darkMode ? 'bg-slate-800 border-slate-700 text-white' : 'bg-white border-slate-300'
-                }`}
-              />
-              {onLoadMonthAbsensi && !isSelectedMonthLoaded && (
-                <button
-                  type="button"
-                  disabled={loadingMonth}
-                  onClick={() => void onLoadMonthAbsensi(selectedMonth)}
-                  className="px-3 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow-sm"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${loadingMonth ? 'animate-spin' : ''}`} />
-                  {loadingMonth ? 'Memuat...' : 'Muat Arsip Bulan Ini'}
-                </button>
-              )}
+              {renderPeriodControls('rekap')}
               <button
                 type="button"
                 onClick={handleExportExcel}
-                className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow-sm"
+                className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow-xs"
               >
                 <FileSpreadsheet className="w-4 h-4" /> Unduh Excel (.xlsx)
               </button>
               <button
                 type="button"
                 onClick={handleExportPdf}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow-sm"
+                className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow-xs"
               >
                 <Download className="w-4 h-4" /> Unduh PDF Resmi
               </button>
-              <button
-                type="button"
-                disabled={exportingBulkCards || exportingCardId !== null || filteredRekapRows.length === 0}
-                onClick={() => void handleExportBulkCardsPdf()}
-                className="px-4 py-2 bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow-sm"
-              >
-                <Download className="w-4 h-4" />{' '}
-                {exportingBulkCards ? 'Menyiapkan Kartu...' : 'Unduh Semua Kartu (PDF)'}
-              </button>
-              <button
-                type="button"
-                disabled={savingPeriodLock}
-                onClick={() => void handleTogglePeriodLock(selectedMonth)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition whitespace-nowrap disabled:opacity-60 ${
-                  isSelectedMonthLocked
-                    ? confirmUnlockPeriod
-                      ? 'bg-amber-600 hover:bg-amber-700 text-white border-amber-600'
-                      : darkMode
-                        ? 'bg-indigo-950/70 border-indigo-700 text-indigo-200 hover:bg-indigo-900/70'
-                        : 'bg-indigo-50 border-indigo-300 text-indigo-900 hover:bg-indigo-100'
-                    : darkMode
-                      ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
-                      : 'bg-white border-slate-300 text-slate-800 hover:bg-slate-100'
-                }`}
-              >
-                {savingPeriodLock ? (
-                  <>
-                    <Lock className="w-3.5 h-3.5" /> Menyimpan...
-                  </>
-                ) : isSelectedMonthLocked ? (
-                  confirmUnlockPeriod ? (
-                    <>
-                      <Unlock className="w-3.5 h-3.5" /> Konfirmasi Buka Kunci
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="w-3.5 h-3.5" /> Terkunci • Buka
-                    </>
-                  )
-                ) : (
-                  <>
-                    <Lock className="w-3.5 h-3.5" /> Kunci Periode
-                  </>
-                )}
-              </button>
-              {confirmUnlockPeriod && (
-                <button
-                  type="button"
-                  disabled={savingPeriodLock}
-                  onClick={() => setConfirmUnlockPeriod(false)}
-                  className="px-2.5 py-2 text-xs font-bold text-slate-500 hover:underline disabled:opacity-50"
-                >
-                  Batal
-                </button>
+              {rekapPeriodMode === 'BULANAN' && (
+                <>
+                  <button
+                    type="button"
+                    disabled={exportingBulkCards || exportingCardId !== null || filteredRekapRows.length === 0}
+                    onClick={() => void handleExportBulkCardsPdf()}
+                    className="px-4 py-2 bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow-xs"
+                  >
+                    <Download className="w-4 h-4" />{' '}
+                    {exportingBulkCards ? 'Menyiapkan Kartu...' : 'Unduh Semua Kartu (PDF)'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingPeriodLock}
+                    onClick={() => void handleTogglePeriodLock(selectedMonth)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition whitespace-nowrap disabled:opacity-60 ${
+                      isSelectedMonthLocked
+                        ? confirmUnlockPeriod
+                          ? 'bg-amber-600 hover:bg-amber-700 text-white border-amber-600'
+                          : darkMode
+                            ? 'bg-indigo-950/70 border-indigo-700 text-indigo-200 hover:bg-indigo-900/70'
+                            : 'bg-indigo-50 border-indigo-300 text-indigo-900 hover:bg-indigo-100'
+                        : darkMode
+                          ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
+                          : 'bg-white border-slate-300 text-slate-800 hover:bg-slate-100'
+                    }`}
+                  >
+                    {savingPeriodLock ? (
+                      <>
+                        <Lock className="w-3.5 h-3.5" /> Menyimpan...
+                      </>
+                    ) : isSelectedMonthLocked ? (
+                      confirmUnlockPeriod ? (
+                        <>
+                          <Unlock className="w-3.5 h-3.5" /> Konfirmasi Buka Kunci
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="w-3.5 h-3.5" /> Terkunci &bull; Buka
+                        </>
+                      )
+                    ) : (
+                      <>
+                        <Lock className="w-3.5 h-3.5" /> Kunci Periode
+                      </>
+                    )}
+                  </button>
+                  {confirmUnlockPeriod && (
+                    <button
+                      type="button"
+                      disabled={savingPeriodLock}
+                      onClick={() => setConfirmUnlockPeriod(false)}
+                      className="px-2.5 py-2 text-xs font-bold text-slate-500 hover:underline disabled:opacity-50"
+                    >
+                      Batal
+                    </button>
+                  )}
+                </>
               )}
               <button
                 type="button"
@@ -223,7 +390,7 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
             </div>
           </div>
 
-          {isSelectedMonthLocked && (
+          {rekapPeriodMode === 'BULANAN' && isSelectedMonthLocked && (
             <div
               className={`rounded-2xl px-4 py-3 border flex flex-wrap items-center justify-between gap-2 text-xs ${
                 darkMode
@@ -364,7 +531,7 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
             <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr
-                  className={`border-b text-xs uppercase ${
+                  className={`border-b text-[11px] font-bold uppercase tracking-wider ${
                     darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-600'
                   }`}
                 >
@@ -379,95 +546,136 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
                   <th className="p-3 text-center">Pulang Cepat</th>
                   <th className="p-3 text-center">Izin/Cuti</th>
                   <th className="p-3 text-center">Alpa</th>
-                  <th className="p-3 text-center">Persentase</th>
+                  <th className="p-3 text-center">Hadir %</th>
+                  <th className="p-3 text-center">Skor Disiplin</th>
                   <th className="p-3 text-right">Laporan</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredRekapRows.length === 0 ? (
                   <tr>
-                    <td colSpan={13} className={`p-6 text-center text-sm ${muted}`}>
+                    <td colSpan={14} className={`p-6 text-center text-sm ${muted}`}>
                       {rekapRows.length === 0
                         ? 'Belum ada data pegawai aktif. Tambahkan di tab Pegawai & Peran.'
                         : 'Tidak ada data rekap yang sesuai filter.'}
                     </td>
                   </tr>
                 ) : (
-                  filteredRekapRows.map((row, idx) => (
-                    <tr
-                      key={row.pegawaiId}
-                      className={`border-b ${
-                        darkMode ? 'border-slate-800 hover:bg-slate-800/40' : 'border-slate-100 hover:bg-slate-50'
-                      }`}
-                    >
-                      <td className="p-3">{idx + 1}</td>
-                      <td className="p-3">
-                        <p className="font-bold">{row.nama}</p>
-                        <p className={`text-xs font-mono ${muted}`}>{row.nipNik}</p>
-                      </td>
-                      <td className="p-3 text-xs">{row.unit}</td>
-                      <td className="p-3 text-center font-semibold">
-                        {row.totalHadir}/{row.hariKerja}
-                      </td>
-                      <td className="p-3 text-center font-semibold text-emerald-600">{row.tepatWaktu}</td>
-                      <td className="p-3 text-center font-semibold text-amber-600">{row.terlambat}</td>
-                      <td className="p-3 text-center text-xs font-mono">
-                        {row.totalTerlambatMenit > 0 ? `${row.totalTerlambatMenit} mnt` : '0'}
-                      </td>
-                      <td className="p-3 text-center text-xs">
-                        <span className="font-bold text-indigo-600">
-                          {formatWorkDuration(row.totalKerjaMenit)}
-                        </span>
-                        {(row.rataRataKerjaMenit || 0) > 0 && (
-                          <span className={`block text-[10px] ${muted}`}>
-                            ~{formatWorkDuration(row.rataRataKerjaMenit)}/hr
+                  filteredRekapRows.map((row, idx) => {
+                    const skor =
+                      row.skorDisiplin ??
+                      computeDisciplineScore({
+                        persentase: row.persentase,
+                        tepatWaktu: row.tepatWaktu,
+                        totalHadir: row.totalHadir,
+                        terlambat: row.terlambat,
+                        totalTerlambatMenit: row.totalTerlambatMenit,
+                        totalAlpa: row.totalAlpa,
+                        pulangCepatCount: row.pulangCepatCount,
+                        totalIzin: row.totalIzin
+                      });
+                    const predikat = row.predikatDisiplin ?? getDisciplinePredicate(skor);
+                    return (
+                      <tr
+                        key={row.pegawaiId}
+                        className={`border-b ${
+                          darkMode ? 'border-slate-800 hover:bg-slate-800/40' : 'border-slate-100 hover:bg-slate-50'
+                        }`}
+                      >
+                        <td className="p-3 tabular-nums text-xs">{idx + 1}</td>
+                        <td className="p-3">
+                          <p className="font-bold">{row.nama}</p>
+                          <p className={`text-xs font-mono tabular-nums ${muted}`}>{row.nipNik}</p>
+                        </td>
+                        <td className="p-3 text-xs">{row.unit}</td>
+                        <td className="p-3 text-center font-semibold tabular-nums">
+                          {row.totalHadir}/{row.hariKerja}
+                        </td>
+                        <td className="p-3 text-center font-semibold text-emerald-600 tabular-nums">
+                          {row.tepatWaktu}
+                        </td>
+                        <td className="p-3 text-center font-semibold text-amber-600 tabular-nums">
+                          {row.terlambat}
+                        </td>
+                        <td className="p-3 text-center text-xs font-mono tabular-nums">
+                          {row.totalTerlambatMenit > 0 ? `${row.totalTerlambatMenit} mnt` : '0'}
+                        </td>
+                        <td className="p-3 text-center text-xs tabular-nums">
+                          <span className="font-bold text-indigo-600 dark:text-indigo-400">
+                            {formatWorkDuration(row.totalKerjaMenit)}
                           </span>
-                        )}
-                      </td>
-                      <td className="p-3 text-center text-xs">
-                        {(row.pulangCepatCount || 0) > 0 ? (
-                          <span className="font-semibold text-orange-600">
-                            {row.pulangCepatCount}x ({row.totalPulangCepatMenit || 0}m)
-                          </span>
-                        ) : (
-                          <span className={muted}>0</span>
-                        )}
-                      </td>
-                      <td className="p-3 text-center">{row.totalIzin}</td>
-                      <td className={`p-3 text-center font-semibold ${row.totalAlpa > 0 ? 'text-red-600' : muted}`}>
-                        {row.totalAlpa}
-                      </td>
-                      <td className="p-3 text-center font-extrabold text-emerald-600">{row.persentase}%</td>
-                      <td className="p-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={exportingCardId !== null}
-                            onClick={() => void handleExportEmployeeCardPdf(row)}
-                            aria-label={`Unduh Kartu Kehadiran PDF ${row.nama}`}
-                            title="Unduh Kartu Kehadiran Bulanan (PDF)"
-                            className="px-2.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white transition"
-                          >
-                            <Download className="w-3.5 h-3.5" />{' '}
-                            {exportingCardId === row.pegawaiId ? '...' : 'Kartu'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleExportEmployeePdf(row)}
-                            aria-label={`Unduh PDF ${row.nama}`}
-                            title="Unduh Laporan Kehadiran PDF Pegawai Ini"
-                            className={`px-2.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 border transition ${
-                              darkMode
-                                ? 'bg-slate-800 border-slate-700 text-slate-100 hover:bg-slate-700'
-                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                            }`}
-                          >
-                            <Download className="w-3.5 h-3.5" /> PDF
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
+                          {(row.rataRataKerjaMenit || 0) > 0 && (
+                            <span className={`block text-[10px] ${muted}`}>
+                              ~{formatWorkDuration(row.rataRataKerjaMenit)}/hr
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-3 text-center text-xs tabular-nums">
+                          {(row.pulangCepatCount || 0) > 0 ? (
+                            <span className="font-semibold text-orange-600">
+                              {row.pulangCepatCount}x ({row.totalPulangCepatMenit || 0}m)
+                            </span>
+                          ) : (
+                            <span className={muted}>0</span>
+                          )}
+                        </td>
+                        <td className="p-3 text-center tabular-nums">{row.totalIzin}</td>
+                        <td className={`p-3 text-center font-semibold tabular-nums ${row.totalAlpa > 0 ? 'text-red-600' : muted}`}>
+                          {row.totalAlpa}
+                        </td>
+                        <td className="p-3 text-center font-extrabold text-emerald-600 tabular-nums">
+                          {row.persentase}%
+                        </td>
+                        <td className="p-3 text-center">
+                          <div className="inline-flex flex-col items-center gap-0.5">
+                            <span className="text-xs font-black tabular-nums">{skor}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-lg text-[10px] font-bold whitespace-nowrap ${getDisciplineBadgeClass(
+                                predikat,
+                                darkMode
+                              )}`}
+                            >
+                              {predikat}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="p-3 text-right">
+                          {rekapPeriodMode === 'BULANAN' ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={exportingCardId !== null}
+                                onClick={() => void handleExportEmployeeCardPdf(row)}
+                                aria-label={`Unduh Kartu Kehadiran PDF ${row.nama}`}
+                                title="Unduh Kartu Kehadiran Bulanan (PDF)"
+                                className="px-2.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white transition"
+                              >
+                                <Download className="w-3.5 h-3.5" />{' '}
+                                {exportingCardId === row.pegawaiId ? '...' : 'Kartu'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleExportEmployeePdf(row)}
+                                aria-label={`Unduh PDF ${row.nama}`}
+                                title="Unduh Laporan Kehadiran PDF Pegawai Ini"
+                                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 border transition ${
+                                  darkMode
+                                    ? 'bg-slate-800 border-slate-700 text-slate-100 hover:bg-slate-700'
+                                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                                }`}
+                              >
+                                <Download className="w-3.5 h-3.5" /> PDF
+                              </button>
+                            </div>
+                          ) : (
+                            <span className={`text-[11px] font-semibold ${muted}`}>
+                              {periodMeta.shortCode}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -476,37 +684,18 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
       )}
       {ctx.subTab === 'analitik' && (
         <div className="space-y-6">
-          <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-5 ${cardClass}`}>
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-5 ${cardClass}`}>
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
               <div>
-                <h3 className="text-lg font-bold flex items-center gap-2">
-                  <Award className="w-5 h-5 text-emerald-600" /> Rekap & Peringkat Disiplin Pegawai ({selectedMonth})
+                <h3 className="text-lg font-bold tracking-tight flex items-center gap-2">
+                  <Award className="w-5 h-5 text-emerald-600" /> Rekap &amp; Peringkat Disiplin Pegawai ({displayPeriodLabel})
                 </h3>
                 <p className={`text-xs ${muted}`}>
-                  Evaluasi kedisiplinan bulanan per guru dan staf berdasarkan persentase hadir, ketepatan waktu, akumulasi menit terlambat, dan alpa.
+                  Evaluasi kedisiplinan guru &amp; staf berdasarkan persentase hadir, ketepatan waktu, akumulasi menit terlambat, pulang cepat, dan skor disiplin (0–100).
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="month"
-                  aria-label="Pilih bulan rekap disiplin"
-                  value={selectedMonth}
-                  onChange={e => setSelectedMonth(e.target.value)}
-                  className={`px-3 py-2 border rounded-xl text-xs font-bold ${
-                    darkMode ? 'bg-slate-800 border-slate-700 text-white' : 'bg-white border-slate-300'
-                  }`}
-                />
-                {onLoadMonthAbsensi && !isSelectedMonthLoaded && (
-                  <button
-                    type="button"
-                    disabled={loadingMonth}
-                    onClick={() => void onLoadMonthAbsensi(selectedMonth)}
-                    className="px-3 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow-sm"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${loadingMonth ? 'animate-spin' : ''}`} />
-                    {loadingMonth ? 'Memuat...' : 'Muat Arsip Bulan Ini'}
-                  </button>
-                )}
+                {renderPeriodControls('analitik')}
                 <select
                   aria-label="Filter unit rekap disiplin"
                   value={disciplineUnit}
@@ -545,23 +734,43 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div
                 className={`p-4 rounded-2xl border ${
                   darkMode ? 'bg-emerald-950/30 border-emerald-900' : 'bg-emerald-50 border-emerald-200'
                 }`}
               >
-                <p className="text-xs font-bold uppercase text-emerald-600">Rata-rata Kehadiran</p>
-                <p className="text-2xl font-extrabold mt-1">{disciplineStats.avgAttendance}%</p>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-600">
+                  Rata-rata Kehadiran
+                </p>
+                <p className="text-2xl font-extrabold mt-1 tabular-nums">{disciplineStats.avgAttendance}%</p>
                 <p className={`text-[11px] ${muted}`}>{disciplineStats.total} pegawai aktif dinilai</p>
+              </div>
+              <div
+                className={`p-4 rounded-2xl border ${
+                  darkMode ? 'bg-teal-950/30 border-teal-900' : 'bg-teal-50 border-teal-200'
+                }`}
+              >
+                <p className="text-[11px] font-bold uppercase tracking-wider text-teal-600 flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5" /> Rata-rata Skor Disiplin
+                </p>
+                <p className="text-2xl font-extrabold mt-1 tabular-nums">
+                  {disciplineStats.avgDisciplineScore}
+                  <span className="text-sm font-bold opacity-70"> / 100</span>
+                </p>
+                <p className={`text-[11px] ${muted}`}>Predikat {getDisciplinePredicate(disciplineStats.avgDisciplineScore)}</p>
               </div>
               <div
                 className={`p-4 rounded-2xl border ${
                   darkMode ? 'bg-amber-950/30 border-amber-900' : 'bg-amber-50 border-amber-200'
                 }`}
               >
-                <p className="text-xs font-bold uppercase text-amber-600">Akumulasi Terlambat</p>
-                <p className="text-2xl font-extrabold mt-1">{disciplineStats.totalLateMinutes} mnt</p>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-amber-600">
+                  Akumulasi Terlambat
+                </p>
+                <p className="text-2xl font-extrabold mt-1 tabular-nums">
+                  {disciplineStats.totalLateMinutes} mnt
+                </p>
                 <p className={`text-[11px] ${muted}`}>Total menit keterlambatan periode ini</p>
               </div>
               <div
@@ -569,9 +778,13 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
                   darkMode ? 'bg-sky-950/30 border-sky-900' : 'bg-sky-50 border-sky-200'
                 }`}
               >
-                <p className="text-xs font-bold uppercase text-sky-600">100% Tepat Waktu</p>
-                <p className="text-2xl font-extrabold mt-1">{disciplineStats.perfectOnTimeCount} org</p>
-                <p className={`text-[11px] ${muted}`}>Hadir tanpa terlambat & tanpa alpa</p>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-sky-600">
+                  100% Tepat Waktu
+                </p>
+                <p className="text-2xl font-extrabold mt-1 tabular-nums">
+                  {disciplineStats.perfectOnTimeCount} org
+                </p>
+                <p className={`text-[11px] ${muted}`}>Hadir tanpa terlambat &amp; tanpa alpa</p>
               </div>
             </div>
 
@@ -594,7 +807,11 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold tabular-nums">
-                  <span className={`px-2.5 py-1 rounded-lg ${darkMode ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                  <span
+                    className={`px-2.5 py-1 rounded-lg ${
+                      darkMode ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800' : 'bg-emerald-100 text-emerald-800'
+                    }`}
+                  >
                     {insightsReport.summary.activeStreakCount} Streak Aktif (Tertinggi {insightsReport.summary.highestStreak} hr)
                   </span>
                   {insightsReport.summary.criticalCount > 0 && (
@@ -612,7 +829,7 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className={`rounded-2xl p-3.5 border space-y-2.5 ${darkMode ? 'bg-slate-900/70 border-slate-700' : 'bg-white border-slate-200'}`}>
-                  <p className="text-xs font-extrabold uppercase tracking-wide text-emerald-600 flex items-center gap-1.5">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600 flex items-center gap-1.5">
                     <Flame className="w-3.5 h-3.5 text-orange-500" /> Top Streak Tepat Waktu
                   </p>
                   {insightsReport.topOnTimeStreaks.length === 0 ? (
@@ -633,7 +850,7 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
                               #{idx + 1} {s.nama}
                             </p>
                             <p className={`text-[11px] truncate ${muted}`}>
-                              {s.unit} • Rekor bulan ini: <span className="tabular-nums font-semibold">{s.bestOnTimeStreak} hr</span>
+                              {s.unit} &bull; Rekor bulan ini: <span className="tabular-nums font-semibold">{s.bestOnTimeStreak} hr</span>
                             </p>
                           </div>
                           <span className="px-2.5 py-1 rounded-lg bg-emerald-700 text-white text-[11px] font-extrabold whitespace-nowrap tabular-nums">
@@ -646,7 +863,7 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
                 </div>
 
                 <div className={`rounded-2xl p-3.5 border space-y-2.5 ${darkMode ? 'bg-slate-900/70 border-slate-700' : 'bg-white border-slate-200'}`}>
-                  <p className="text-xs font-extrabold uppercase tracking-wide text-amber-600 flex items-center gap-1.5">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-600 flex items-center gap-1.5">
                     <AlertTriangle className="w-3.5 h-3.5" /> Anomali Terdeteksi Otomatis
                   </p>
                   {insightsReport.anomalies.length === 0 ? (
@@ -673,7 +890,7 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
                             <div className="min-w-0 space-y-0.5">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span
-                                  className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold text-white ${
+                                  className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold text-white ${
                                     item.severity === 'KRITIS'
                                       ? 'bg-red-600'
                                       : item.severity === 'WASPADA'
@@ -684,7 +901,11 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
                                   {item.severity}
                                 </span>
                                 <span className="font-bold">{item.title}</span>
-                                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold tabular-nums ${darkMode ? 'bg-slate-700 text-slate-200' : 'bg-slate-200 text-slate-800'}`}>
+                                <span
+                                  className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${
+                                    darkMode ? 'bg-slate-700 text-slate-200' : 'bg-slate-200 text-slate-800'
+                                  }`}
+                                >
                                   {item.metricLabel}
                                 </span>
                               </div>
@@ -714,7 +935,7 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
                   <tr
-                    className={`border-b text-xs uppercase ${
+                    className={`border-b text-[11px] font-bold uppercase tracking-wider ${
                       darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-600'
                     }`}
                   >
@@ -726,13 +947,14 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
                     <th className="p-3 text-center">Terlambat</th>
                     <th className="p-3 text-center">Izin</th>
                     <th className="p-3 text-center">Alpa</th>
-                    <th className="p-3">Kehadiran & Ketepatan</th>
+                    <th className="p-3">Kehadiran &amp; Ketepatan</th>
+                    <th className="p-3 text-center">Skor Disiplin</th>
                   </tr>
                 </thead>
                 <tbody>
                   {disciplineRanking.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className={`p-6 text-center text-sm ${muted}`}>
+                      <td colSpan={10} className={`p-6 text-center text-sm ${muted}`}>
                         Belum ada data pegawai aktif untuk periode ini.
                       </td>
                     </tr>
@@ -744,9 +966,9 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
                           darkMode ? 'border-slate-800 hover:bg-slate-800/40' : 'border-slate-100 hover:bg-slate-50'
                         }`}
                       >
-                        <td className="p-3 text-center font-extrabold text-xs">
+                        <td className="p-3 text-center font-extrabold text-xs tabular-nums">
                           <span
-                            className={`inline-flex items-center justify-center w-6 h-6 rounded-full ${
+                            className={`inline-flex items-center justify-center w-6 h-6 rounded-lg ${
                               row.rank === 1
                                 ? 'bg-amber-400 text-amber-950'
                                 : row.rank === 2
@@ -766,27 +988,27 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
                           <p className={`text-xs ${muted}`}>{row.jabatan || row.nipNik}</p>
                         </td>
                         <td className="p-3 text-xs">{row.unit}</td>
-                        <td className="p-3 text-center font-mono text-xs">
+                        <td className="p-3 text-center font-mono text-xs tabular-nums">
                           <strong>{row.totalHadir}</strong> / {row.hariKerja}
                         </td>
-                        <td className="p-3 text-center text-xs font-bold text-emerald-600">
+                        <td className="p-3 text-center text-xs font-bold text-emerald-600 tabular-nums">
                           {row.tepatWaktu}
                         </td>
-                        <td className="p-3 text-center text-xs">
+                        <td className="p-3 text-center text-xs tabular-nums">
                           {row.terlambat > 0 ? (
-                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">
+                            <span className="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 font-bold">
                               {row.terlambat}x ({row.totalTerlambatMenit} mnt)
                             </span>
                           ) : (
                             <span className={muted}>0</span>
                           )}
                         </td>
-                        <td className="p-3 text-center text-xs font-bold text-sky-600">
+                        <td className="p-3 text-center text-xs font-bold text-sky-600 tabular-nums">
                           {row.totalIzin}
                         </td>
-                        <td className="p-3 text-center text-xs">
+                        <td className="p-3 text-center text-xs tabular-nums">
                           {row.totalAlpa > 0 ? (
-                            <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-800 font-bold">
+                            <span className="px-2 py-0.5 rounded-lg bg-red-100 text-red-800 font-bold">
                               {row.totalAlpa}
                             </span>
                           ) : (
@@ -794,7 +1016,7 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
                           )}
                         </td>
                         <td className="p-3 min-w-[150px]">
-                          <div className="flex items-center justify-between text-xs font-bold mb-1">
+                          <div className="flex items-center justify-between text-xs font-bold mb-1 tabular-nums">
                             <span>Hadir {row.persentase}%</span>
                             <span className="text-emerald-600">Tepat {row.ketepatanPct}%</span>
                           </div>
@@ -805,6 +1027,19 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
                             />
                           </div>
                         </td>
+                        <td className="p-3 text-center">
+                          <div className="inline-flex flex-col items-center gap-0.5">
+                            <span className="text-xs font-black tabular-nums">{row.skorDisiplin}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-lg text-[10px] font-bold whitespace-nowrap ${getDisciplineBadgeClass(
+                                row.predikat,
+                                darkMode
+                              )}`}
+                            >
+                              {row.predikat}
+                            </span>
+                          </div>
+                        </td>
                       </tr>
                     ))
                   )}
@@ -813,9 +1048,9 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
             </div>
           </div>
 
-          <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-4 ${cardClass}`}>
+          <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-4 ${cardClass}`}>
             <div>
-              <h3 className="text-lg font-bold">Tren Kehadiran Tahunan (12 Bulan) & Ketepatan Waktu</h3>
+              <h3 className="text-lg font-bold tracking-tight">Tren Kehadiran Tahunan (12 Bulan) &amp; Ketepatan Waktu</h3>
               <p className={`text-xs ${muted}`}>
                 Grafik interaktif perbandingan total hadir, keterlambatan, izin/cuti, dan persentase ketepatan waktu.
               </p>
@@ -826,13 +1061,13 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-4 ${cardClass}`}>
+            <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-4 ${cardClass}`}>
               <h4 className="font-bold">Kehadiran 7 Hari Terakhir</h4>
               <Suspense fallback={<div className="h-64 rounded-2xl bg-slate-100 dark:bg-slate-800/50 animate-pulse" />}>
                 <DailyAttendanceChart data={dailyTrends} darkMode={darkMode} />
               </Suspense>
             </div>
-            <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-4 ${cardClass}`}>
+            <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-4 ${cardClass}`}>
               <h4 className="font-bold">Perbandingan Unit Kerja Hari Ini</h4>
               <Suspense fallback={<div className="h-64 rounded-2xl bg-slate-100 dark:bg-slate-800/50 animate-pulse" />}>
                 <UnitComparisonChart data={unitStats} darkMode={darkMode} />
@@ -844,3 +1079,4 @@ export default function RekapAnalyticsTab({ ctx }: { ctx: AdminPanelContext }) {
     </>
   );
 }
+

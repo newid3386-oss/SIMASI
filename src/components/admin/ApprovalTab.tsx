@@ -10,7 +10,7 @@ export default function ApprovalTab({ ctx }: { ctx: AdminPanelContext }) {
     : kepsekRecord?.nama || 'Kepala Sekolah';
   const effectiveKepsekTitle = activeDelegation ? `Plh. Kepala ${config.schoolName}` : undefined;
   return (
-        <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-5 ${cardClass}`}>
+        <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-5 ${cardClass}`}>
           {isDelegatedApprover && (
             <div
               className={`rounded-2xl px-4 py-2.5 border text-xs flex items-center gap-2 ${
@@ -42,7 +42,7 @@ export default function ApprovalTab({ ctx }: { ctx: AdminPanelContext }) {
               <span>Izin, Sakit &amp; Cuti</span>
               {approvalCounts.menunggu > 0 && (
                 <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                  className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${
                     approvalMode === 'leave' ? 'bg-white text-emerald-800' : 'bg-amber-500 text-white'
                   }`}
                 >
@@ -65,7 +65,7 @@ export default function ApprovalTab({ ctx }: { ctx: AdminPanelContext }) {
               <span>Koreksi Lupa Absen</span>
               {correctionCounts.menunggu > 0 && (
                 <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                  className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${
                     approvalMode === 'correction' ? 'bg-white text-emerald-800' : 'bg-amber-500 text-white'
                   }`}
                 >
@@ -131,9 +131,9 @@ export default function ApprovalTab({ ctx }: { ctx: AdminPanelContext }) {
                       key={pill.id}
                       type="button"
                       onClick={() => setApprovalStatusFilter(pill.id)}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition tabular-nums ${
                         approvalStatusFilter === pill.id
-                          ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm'
+                          ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
                           : darkMode
                             ? 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
                             : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
@@ -339,7 +339,7 @@ export default function ApprovalTab({ ctx }: { ctx: AdminPanelContext }) {
                                 {req.nama} — <span className="text-emerald-600">{req.jenis}</span>
                               </p>
                               <span
-                                className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                className={`px-2 py-0.5 rounded-lg text-[11px] font-bold ${
                                   req.status === 'DISETUJUI'
                                     ? 'bg-emerald-100 text-emerald-800'
                                     : req.status === 'DITOLAK'
@@ -350,7 +350,7 @@ export default function ApprovalTab({ ctx }: { ctx: AdminPanelContext }) {
                                 {req.status}
                               </span>
                             </div>
-                            <p className={`text-xs ${muted}`}>
+                            <p className={`text-xs tabular-nums ${muted}`}>
                               {req.unit} | {req.tanggalMulai} s.d. {req.tanggalSelesai} ({workingDays} hari kerja)
                             </p>
                             <div className="flex flex-wrap items-center gap-2 text-[11px]">
@@ -489,9 +489,9 @@ export default function ApprovalTab({ ctx }: { ctx: AdminPanelContext }) {
                       key={pill.id}
                       type="button"
                       onClick={() => setKorStatusFilter(pill.id)}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition tabular-nums ${
                         korStatusFilter === pill.id
-                          ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm'
+                          ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
                           : darkMode
                             ? 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
                             : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
@@ -711,7 +711,7 @@ export default function ApprovalTab({ ctx }: { ctx: AdminPanelContext }) {
                                 <span className="text-emerald-600">Koreksi {kor.jenis}</span>
                               </p>
                               <span
-                                className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                className={`px-2 py-0.5 rounded-lg text-[11px] font-bold ${
                                   kor.status === 'DISETUJUI'
                                     ? 'bg-emerald-100 text-emerald-800'
                                     : kor.status === 'DITOLAK'
@@ -722,9 +722,9 @@ export default function ApprovalTab({ ctx }: { ctx: AdminPanelContext }) {
                                 {kor.status}
                               </span>
                             </div>
-                            <p className={`text-xs ${muted}`}>
-                              {kor.unit} • Tanggal <span className="font-mono font-bold">{kor.tanggal}</span> • Pukul{' '}
-                              <span className="font-mono font-bold">{kor.waktuLokal} WIB</span>
+                            <p className={`text-xs tabular-nums ${muted}`}>
+                              {kor.unit} • Tanggal <span className="font-mono font-bold tabular-nums">{kor.tanggal}</span> • Pukul{' '}
+                              <span className="font-mono font-bold tabular-nums">{kor.waktuLokal} WIB</span>
                             </p>
                             <div className="flex flex-wrap items-center gap-2 text-[11px]">
                               <span

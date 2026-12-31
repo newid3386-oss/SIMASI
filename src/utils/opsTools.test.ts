@@ -2,18 +2,25 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   buildQrGatePayload,
+  buildRotatingQrPayload,
   buildWeeklyPrincipalRecapMessage,
   buildWhatsAppDirectUrl,
   computeAttendanceReminderState,
   computeDailyQrCode,
+  computeRotatingQrCode,
   computeWeeklyPrincipalRecap,
   estimateSmartIndoorPosition,
   evaluateGpsCheckInEligibility,
   extractActionErrorMessage,
+  extractDeviceTag,
+  formatDeviceWithTag,
   formatGeolocationError,
+  getQrRotationSlot,
+  getQrSlotRemainingSeconds,
   isMorningAttendanceWindow,
   isMonthLocked,
   parseQrGateInput,
+  parseRotatingQrInput,
   resolveSmartGpsFallback,
   sanitizeLockedMonths,
   shiftDateKey,
@@ -26,7 +33,8 @@ import {
   validateLeaveRequestForm,
   validatePersonalProfileForm,
   validateQuickCorrectionForm,
-  verifyQrGateInput
+  verifyQrGateInput,
+  verifyRotatingQrGateInput
 } from './opsTools';
 import { DEFAULT_SCHOOL_CONFIG } from '../types';
 
@@ -495,4 +503,74 @@ describe('opsTools - smart indoor GPS & cellular fallback', () => {
     assert.equal(farOutside.autoIndoorActivated, false);
   });
 });
+
+describe('opsTools - 30s rotating Kiosk QR & anti-titip device tags', () => {
+  it('rotates deterministic QR codes every 30 seconds and enforces grace window', () => {
+    const secret = 'KIOSKSECRET88';
+    const today = '2026-12-30';
+    const baseMs = Date.parse('2026-12-30T00:05:12.000Z'); // mid-slot
+    const slot = getQrRotationSlot(baseMs);
+    const remaining = getQrSlotRemainingSeconds(baseMs);
+    assert.ok(remaining >= 1 && remaining <= 30);
+
+    const codeCurrent = computeRotatingQrCode(secret, today, slot);
+    const codePrev = computeRotatingQrCode(secret, today, slot - 1);
+    const codeExpired = computeRotatingQrCode(secret, today, slot - 2);
+    assert.match(codeCurrent, /^\d{6}$/);
+    assert.notEqual(codeCurrent, codePrev);
+    assert.notEqual(codeCurrent, codeExpired);
+
+    const payloadCurrent = buildRotatingQrPayload(today, slot, codeCurrent);
+    assert.deepEqual(parseRotatingQrInput(payloadCurrent), {
+      kind: 'ROTATING',
+      date: today,
+      slot,
+      code: codeCurrent
+    });
+
+    // Current slot and previous slot (-1, 30s grace) are accepted as ROTATING_30S
+    const okNow = verifyRotatingQrGateInput(payloadCurrent, secret, today, baseMs);
+    assert.equal(okNow.valid, true);
+    assert.equal(okNow.mode, 'ROTATING_30S');
+
+    const okPrevGrace = verifyRotatingQrGateInput(
+      buildRotatingQrPayload(today, slot - 1, codePrev),
+      secret,
+      today,
+      baseMs
+    );
+    assert.equal(okPrevGrace.valid, true);
+    assert.equal(okPrevGrace.mode, 'ROTATING_30S');
+
+    // Older than 1 slot boundary is rejected with expired message
+    const expiredRes = verifyRotatingQrGateInput(
+      buildRotatingQrPayload(today, slot - 2, codeExpired),
+      secret,
+      today,
+      baseMs
+    );
+    assert.equal(expiredRes.valid, false);
+    assert.match(expiredRes.reason || '', /kedaluwarsa/i);
+
+    // Typed raw 6-digit rotating code works too
+    assert.equal(verifyRotatingQrGateInput(codeCurrent, secret, today, baseMs).mode, 'ROTATING_30S');
+
+    // Daily code fallback works when enabled and is rejected when disabled
+    const dailyCode = computeDailyQrCode(secret, today);
+    assert.equal(verifyRotatingQrGateInput(dailyCode, secret, today, baseMs).mode, 'DAILY_CODE');
+    assert.equal(
+      verifyRotatingQrGateInput(dailyCode, secret, today, baseMs, { allowDailyFallback: false }).valid,
+      false
+    );
+  });
+
+  it('embeds and extracts persistent DEV tags cleanly within device max length', () => {
+    const longUa = 'Mozilla/5.0 '.repeat(40);
+    const tagged = formatDeviceWithTag(longUa, 'ab12cd34', 300);
+    assert.ok(tagged.length <= 300);
+    assert.equal(extractDeviceTag(tagged), 'DEV:AB12CD34');
+    assert.equal(extractDeviceTag('Chrome Android without tag'), '');
+  });
+});
+
 

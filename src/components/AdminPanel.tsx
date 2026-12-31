@@ -152,9 +152,9 @@ export default function AdminPanel(props: AdminPanelProps) {
       )}
 
       {/* Grouped Admin Navigation (4 Groups + Active Sub-Tabs) */}
-      <div className={`sticky top-[57px] z-20 sm:static rounded-2xl border shadow-sm overflow-hidden backdrop-blur-md ${cardClass}`}>
+      <div className={`sticky top-[57px] z-20 sm:static rounded-2xl border shadow-xs overflow-hidden backdrop-blur-md ${cardClass}`}>
         <div
-          className={`flex gap-1 overflow-x-auto snap-x p-1 border-b ${
+          className={`flex gap-1 overflow-x-auto snap-x p-1.5 border-b ${
             darkMode ? 'border-slate-800 bg-slate-900/90' : 'border-slate-100 bg-slate-50/90'
           }`}
           aria-label="Kelompok menu admin"
@@ -171,7 +171,7 @@ export default function AdminPanel(props: AdminPanelProps) {
                     setSubTab(group.tabs[0]);
                   }
                 }}
-                className={`snap-start px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold whitespace-nowrap inline-flex items-center gap-1.5 transition ${
+                className={`snap-start px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold whitespace-nowrap inline-flex items-center gap-1.5 transition ${
                   isActiveGroup
                     ? darkMode
                       ? 'bg-emerald-800 text-white'
@@ -184,7 +184,7 @@ export default function AdminPanel(props: AdminPanelProps) {
                 {group.label}
                 {gBadge > 0 && (
                   <span
-                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold leading-none ${
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums leading-none ${
                       isActiveGroup
                         ? darkMode
                           ? 'bg-white text-emerald-900'
@@ -213,7 +213,7 @@ export default function AdminPanel(props: AdminPanelProps) {
                 onClick={() => setSubTab(tabId)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 transition ${
                   isActive
-                    ? 'bg-emerald-700 text-white shadow-sm'
+                    ? 'bg-emerald-700 text-white shadow-xs'
                     : darkMode
                       ? 'text-slate-300 hover:bg-slate-800'
                       : 'text-slate-600 hover:bg-slate-100'
@@ -223,7 +223,7 @@ export default function AdminPanel(props: AdminPanelProps) {
                 {meta.label}
                 {typeof meta.badge === 'number' && meta.badge > 0 && (
                   <span
-                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold leading-none ${
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums leading-none ${
                       isActive ? 'bg-white text-emerald-800' : meta.badgeColor || 'bg-amber-500 text-white'
                     }`}
                   >

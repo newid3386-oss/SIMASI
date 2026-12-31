@@ -511,7 +511,7 @@ export default function SheetsBackupPanel({
   return (
     <div className="space-y-6 max-w-3xl">
       {/* Status Overview */}
-      <div className={`rounded-3xl p-6 border shadow-sm space-y-4 ${cardClass}`}>
+      <div className={`rounded-2xl p-6 border shadow-xs space-y-4 ${cardClass}`}>
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="space-y-1">
             <h3 className="text-lg font-bold flex items-center gap-2">
@@ -711,7 +711,7 @@ export default function SheetsBackupPanel({
 
       {/* Create New or Link Existing */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className={`rounded-3xl p-6 border shadow-sm space-y-4 ${cardClass}`}>
+        <div className={`rounded-2xl p-6 border shadow-xs space-y-4 ${cardClass}`}>
           <h4 className="font-bold flex items-center gap-2 text-sm">
             <Plus className="w-4 h-4 text-emerald-600" />
             Buat Spreadsheet Cadangan Baru
@@ -740,7 +740,7 @@ export default function SheetsBackupPanel({
           </button>
         </div>
 
-        <form onSubmit={handleLinkExisting} className={`rounded-3xl p-6 border shadow-sm space-y-4 ${cardClass}`}>
+        <form onSubmit={handleLinkExisting} className={`rounded-2xl p-6 border shadow-xs space-y-4 ${cardClass}`}>
           <h4 className="font-bold flex items-center gap-2 text-sm">
             <Link2 className="w-4 h-4 text-emerald-600" />
             Gunakan Spreadsheet yang Sudah Ada
@@ -770,7 +770,7 @@ export default function SheetsBackupPanel({
       </div>
 
       {/* Sync & Flush Actions */}
-      <div className={`rounded-3xl p-6 border shadow-sm space-y-4 ${cardClass}`}>
+      <div className={`rounded-2xl p-6 border shadow-xs space-y-4 ${cardClass}`}>
         <h4 className="font-bold text-sm">Tindakan Sinkronisasi & Pemulihan Antrian</h4>
         <div className="flex flex-wrap gap-3">
           <button
@@ -828,7 +828,7 @@ export default function SheetsBackupPanel({
         >
           <div
             onClick={e => e.stopPropagation()}
-            className={`max-w-md w-full rounded-3xl p-6 border shadow-2xl space-y-4 ${cardClass}`}
+            className={`max-w-md w-full rounded-2xl p-6 border shadow-2xl space-y-4 ${cardClass}`}
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5 text-amber-600">

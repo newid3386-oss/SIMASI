@@ -1216,6 +1216,7 @@ export async function recordAttendance(params: {
   existingToday: Absensi[];
   capturedAtIso?: string;
   verifiedByQrCode?: boolean;
+  qrVerificationMode?: 'ROTATING_30S' | 'DAILY_CODE';
   indoorFallbackConfirmed?: boolean;
   gpsNoteTag?: string;
   staffShifts?: StaffShiftOverride[];
@@ -1234,6 +1235,7 @@ export async function recordAttendance(params: {
     existingToday,
     capturedAtIso,
     verifiedByQrCode = false,
+    qrVerificationMode = 'DAILY_CODE',
     indoorFallbackConfirmed = false,
     gpsNoteTag = '',
     staffShifts
@@ -1318,7 +1320,8 @@ export async function recordAttendance(params: {
 
   let finalCatatan = sanitizeText(catatan, BLUEPRINT_LIMITS.CATATAN_MAX);
   if (verifiedByQrCode) {
-    const qrTag = '[QR Gerbang Terverifikasi]';
+    const qrTag =
+      qrVerificationMode === 'ROTATING_30S' ? '[QR Dinamis 30d]' : '[QR Gerbang Terverifikasi]';
     if (!finalCatatan.includes(qrTag)) {
       finalCatatan = sanitizeText(
         finalCatatan ? `${qrTag} ${finalCatatan}` : qrTag,

@@ -57,7 +57,7 @@ export default function WhatsappTab({ ctx }: { ctx: AdminPanelContext }) {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-4 ${cardClass}`}>
+      <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-4 ${cardClass}`}>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h3 className="text-lg font-bold">
@@ -81,7 +81,7 @@ export default function WhatsappTab({ ctx }: { ctx: AdminPanelContext }) {
               onClick={() => setMode('daily')}
               className={`px-3 py-1 rounded-lg transition ${
                 mode === 'daily'
-                  ? 'bg-emerald-700 text-white shadow-sm'
+                  ? 'bg-emerald-700 text-white shadow-xs'
                   : darkMode
                     ? 'text-slate-300'
                     : 'text-slate-600'
@@ -97,7 +97,7 @@ export default function WhatsappTab({ ctx }: { ctx: AdminPanelContext }) {
               }}
               className={`px-3 py-1 rounded-lg transition inline-flex items-center gap-1 ${
                 mode === 'weekly'
-                  ? 'bg-emerald-700 text-white shadow-sm'
+                  ? 'bg-emerald-700 text-white shadow-xs'
                   : darkMode
                     ? 'text-slate-300'
                     : 'text-slate-600'
@@ -162,13 +162,13 @@ export default function WhatsappTab({ ctx }: { ctx: AdminPanelContext }) {
         </div>
       </div>
 
-      <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-4 ${cardClass}`}>
+      <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-4 ${cardClass}`}>
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h3 className="text-lg font-bold">
+            <h3 className="text-lg font-bold tabular-nums">
               Pengingat Personal Belum Absen ({missingEmployees.length})
             </h3>
-            <p className={`text-xs ${muted}`}>
+            <p className={`text-xs tabular-nums ${muted}`}>
               Salin pesan atau kirim langsung satu ketuk via WhatsApp untuk guru/staf yang belum tercatat masuk hari ini ({todayInfo.tanggal}).
             </p>
           </div>

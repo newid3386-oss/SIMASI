@@ -13,13 +13,15 @@ import {
   parseTimeToMinutes
 } from './attendance';
 import { findActiveStaffShift } from './staffSchedule';
+import { extractDeviceTag } from './opsTools';
 
 export type AttendanceFlagCode =
   | 'LUAR_AREA'
   | 'TERLAMBAT'
   | 'PULANG_CEPAT'
   | 'OFFLINE_QUEUE'
-  | 'GPS_RENDAH';
+  | 'GPS_RENDAH'
+  | 'TITIP_ABSEN_SUSPECT';
 
 export interface AttendanceFlagReason {
   code: AttendanceFlagCode;
@@ -44,6 +46,7 @@ export interface FlaggedQueueSummary {
   earlyCheckout: number;
   offlineQueued: number;
   lowAccuracy: number;
+  deviceShared: number;
 }
 
 export const FLAG_LABEL_MAP: Record<AttendanceFlagCode, string> = {
@@ -51,7 +54,8 @@ export const FLAG_LABEL_MAP: Record<AttendanceFlagCode, string> = {
   TERLAMBAT: 'Terlambat',
   PULANG_CEPAT: 'Pulang Cepat',
   OFFLINE_QUEUE: 'Antrian Offline',
-  GPS_RENDAH: 'Akurasi GPS Rendah'
+  GPS_RENDAH: 'Akurasi GPS Rendah',
+  TITIP_ABSEN_SUSPECT: 'Indikasi Titip Absen'
 };
 
 export function detectAttendanceFlags(
@@ -158,9 +162,33 @@ export function buildFlaggedAttendanceQueue(
   >,
   staffShifts?: StaffShiftOverride[]
 ): FlaggedAttendanceItem[] {
+  // Cross-account same-day device sharing detection (anti-titip absen)
+  const sharedDeviceUsers = new Map<string, Set<string>>();
+  for (const record of absensiList) {
+    const tag = extractDeviceTag(record.device);
+    if (!tag || !record.tanggal) continue;
+    const identity = (record.userId || record.nama || '').trim().toLowerCase();
+    if (!identity) continue;
+    const key = `${record.tanggal}::${tag}`;
+    const existing = sharedDeviceUsers.get(key) || new Set<string>();
+    existing.add(identity);
+    sharedDeviceUsers.set(key, existing);
+  }
+
   const items: FlaggedAttendanceItem[] = [];
   for (const record of absensiList) {
     const { flags, earlyMinutes } = detectAttendanceFlags(record, config, staffShifts);
+    const tag = extractDeviceTag(record.device);
+    if (tag && record.tanggal) {
+      const usersOnDevice = sharedDeviceUsers.get(`${record.tanggal}::${tag}`);
+      if (usersOnDevice && usersOnDevice.size >= 2) {
+        flags.push({
+          code: 'TITIP_ABSEN_SUSPECT',
+          label: `Perangkat Sama (${usersOnDevice.size} Akun • ${tag})`,
+          severity: 'high'
+        });
+      }
+    }
     if (flags.length === 0) continue;
     items.push({
       record,
@@ -197,6 +225,7 @@ export function summarizeFlaggedQueue(items: FlaggedAttendanceItem[]): FlaggedQu
   let earlyCheckout = 0;
   let offlineQueued = 0;
   let lowAccuracy = 0;
+  let deviceShared = 0;
 
   for (const item of items) {
     if (item.reviewState === 'MENUNGGU') pending++;
@@ -209,6 +238,7 @@ export function summarizeFlaggedQueue(items: FlaggedAttendanceItem[]): FlaggedQu
       else if (flag.code === 'PULANG_CEPAT') earlyCheckout++;
       else if (flag.code === 'OFFLINE_QUEUE') offlineQueued++;
       else if (flag.code === 'GPS_RENDAH') lowAccuracy++;
+      else if (flag.code === 'TITIP_ABSEN_SUSPECT') deviceShared++;
     }
   }
 
@@ -221,7 +251,8 @@ export function summarizeFlaggedQueue(items: FlaggedAttendanceItem[]): FlaggedQu
     late,
     earlyCheckout,
     offlineQueued,
-    lowAccuracy
+    lowAccuracy,
+    deviceShared
   };
 }
 
@@ -246,7 +277,7 @@ export function filterFlaggedQueue(
       return false;
     }
     if (q) {
-      const hay = `${item.record.nama} ${item.record.unit} ${item.record.tanggal} ${item.record.catatan} ${item.record.reviewNote || ''}`.toLowerCase();
+      const hay = `${item.record.nama} ${item.record.unit} ${item.record.tanggal} ${item.record.catatan} ${item.record.device || ''} ${item.record.reviewNote || ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;

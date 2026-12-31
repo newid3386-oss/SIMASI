@@ -78,6 +78,9 @@ test('buildExcelWorkbookBytes produces a valid two-sheet XLSX workbook', () => {
   assert.equal(summaryRows[4]?.[13], '135j 0m');
   assert.equal(summaryRows[4]?.[15], 1);
   assert.equal(summaryRows[4]?.[16], 20);
+  assert.equal(summaryRows[3]?.[17], 'Skor Disiplin');
+  assert.equal(typeof summaryRows[4]?.[17], 'number');
+  assert.equal(typeof summaryRows[4]?.[18], 'string');
 });
 
 test('buildMonitoringExcelBytes produces a valid single-sheet daily monitoring XLSX workbook', () => {
@@ -294,7 +297,10 @@ test('buildDisciplineExcelBytes builds valid Disiplin Pegawai Excel sheet', () =
       totalAlpa: 0,
       hariKerja: 20,
       persentase: 100,
-      ketepatanPct: 95
+      ketepatanPct: 95,
+      skorDisiplin: 96,
+      predikat: 'Sangat Baik',
+      predikatDisiplin: 'Sangat Baik'
     }
   ];
 
@@ -308,6 +314,8 @@ test('buildDisciplineExcelBytes builds valid Disiplin Pegawai Excel sheet', () =
   assert.equal(sheetRows[4]?.[0], 1);
   assert.equal(sheetRows[4]?.[1], 'Budi Santoso, S.Pd');
   assert.equal(sheetRows[4]?.[13], 95);
+  assert.equal(typeof sheetRows[4]?.[14], 'number');
+  assert.equal(sheetRows[4]?.[15], 'Sangat Baik');
 });
 
 test('PDF school identity helpers format NPSN, city signature line, and Kepsek NIP safely', () => {

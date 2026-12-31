@@ -10,6 +10,7 @@ import {
   DEFAULT_DAILY_SCHEDULE,
   DayKey,
   DaySchedule,
+  DisciplinePredicate,
   EarlyCheckoutEvaluation,
   HariLibur,
   KoreksiAbsen,
@@ -20,6 +21,7 @@ import {
   PersonalCalendarDay,
   PersonalCalendarMonth,
   PersonalDayStatus,
+  RekapPeriodType,
   RekapRow,
   RequestStatus,
   RequestType,
@@ -909,6 +911,16 @@ export function buildMonthlyRekap(
     }
 
     const persentase = Math.min(100, Math.round((totalHadir / hariKerja) * 100));
+    const skorDisiplin = computeDisciplineScore({
+      persentase,
+      tepatWaktu,
+      totalHadir,
+      terlambat,
+      totalTerlambatMenit,
+      totalAlpa,
+      pulangCepatCount,
+      totalIzin
+    });
 
     return {
       pegawaiId: emp.pegawaiId,
@@ -927,7 +939,9 @@ export function buildMonthlyRekap(
       totalKerjaMenit,
       rataRataKerjaMenit,
       pulangCepatCount,
-      totalPulangCepatMenit
+      totalPulangCepatMenit,
+      skorDisiplin,
+      predikatDisiplin: getDisciplinePredicate(skorDisiplin)
     };
   });
 }
@@ -1265,6 +1279,210 @@ export type DisciplineSortMode = 'TOP_DISCIPLINE' | 'MOST_LATE' | 'MOST_ABSENT';
 export interface EmployeeDisciplineRow extends RekapRow {
   rank: number;
   ketepatanPct: number;
+  skorDisiplin: number;
+  predikat: DisciplinePredicate;
+  predikatDisiplin: DisciplinePredicate;
+}
+
+export function getDisciplinePredicate(score: number): DisciplinePredicate {
+  if (score >= 90) return 'Sangat Baik';
+  if (score >= 75) return 'Baik';
+  if (score >= 60) return 'Cukup';
+  return 'Perlu Pembinaan';
+}
+
+export function computeDisciplineScore(params: {
+  persentase: number;
+  tepatWaktu: number;
+  totalHadir: number;
+  terlambat: number;
+  totalTerlambatMenit: number;
+  totalAlpa: number;
+  pulangCepatCount?: number;
+  totalIzin?: number;
+}): number {
+  const ketepatanPct =
+    params.totalHadir > 0
+      ? Math.min(100, Math.round((params.tepatWaktu / params.totalHadir) * 100))
+      : (params.totalIzin || 0) > 0 && params.totalAlpa === 0
+        ? 100
+        : 0;
+
+  const base = Math.round(params.persentase * 0.6 + ketepatanPct * 0.4);
+  const alpaPenalty = Math.min(25, Math.max(0, params.totalAlpa) * 8);
+  const latePenalty = Math.min(
+    15,
+    Math.floor(Math.max(0, params.totalTerlambatMenit) / 20) + Math.max(0, params.terlambat - 1)
+  );
+  const earlyPenalty = Math.min(10, Math.max(0, params.pulangCepatCount || 0) * 2);
+
+  return Math.max(0, Math.min(100, base - alpaPenalty - latePenalty - earlyPenalty));
+}
+
+export function getPeriodMonths(
+  year: string,
+  periodType: RekapPeriodType,
+  selectedMonth?: string
+): {
+  periodType: RekapPeriodType;
+  year: string;
+  months: string[];
+  label: string;
+  shortCode: string;
+} {
+  const cleanYear = /^\d{4}$/.test(year) ? year : '2026';
+  if (periodType === 'SEMESTER_GENAP') {
+    return {
+      periodType,
+      year: cleanYear,
+      months: ['01', '02', '03', '04', '05', '06'].map(m => `${cleanYear}-${m}`),
+      label: `Semester Genap (Jan–Jun) ${cleanYear}`,
+      shortCode: `${cleanYear}-S2-Genap`
+    };
+  }
+  if (periodType === 'SEMESTER_GANJIL') {
+    return {
+      periodType,
+      year: cleanYear,
+      months: ['07', '08', '09', '10', '11', '12'].map(m => `${cleanYear}-${m}`),
+      label: `Semester Ganjil (Jul–Des) ${cleanYear}`,
+      shortCode: `${cleanYear}-S1-Ganjil`
+    };
+  }
+  if (periodType === 'TAHUNAN') {
+    return {
+      periodType,
+      year: cleanYear,
+      months: ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'].map(
+        m => `${cleanYear}-${m}`
+      ),
+      label: `Tahun Penuh ${cleanYear}`,
+      shortCode: `${cleanYear}-Tahunan`
+    };
+  }
+  const safeMonth =
+    selectedMonth && BLUEPRINT_LIMITS.MONTH_PATTERN.test(selectedMonth)
+      ? selectedMonth
+      : `${cleanYear}-01`;
+  const [yy, mm] = safeMonth.split('-').map(Number);
+  const label = new Intl.DateTimeFormat('id-ID', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC'
+  }).format(new Date(Date.UTC(yy, (mm || 1) - 1, 1)));
+  return {
+    periodType: 'BULANAN',
+    year: String(yy),
+    months: [safeMonth],
+    label,
+    shortCode: safeMonth
+  };
+}
+
+export function buildPeriodRekap(params: {
+  pegawaiList: Pegawai[];
+  absensiList: Absensi[];
+  pengajuanList: Pengajuan[];
+  months: string[];
+  liburList?: Array<Pick<HariLibur, 'tanggal'>>;
+  dailySchedule?: DailyScheduleMap;
+  todayStr?: string;
+  defaultJamPulang?: string;
+  scheduleOverrides?: ScheduleOverride[];
+  staffShifts?: StaffShiftOverride[];
+}): RekapRow[] {
+  const validMonths = Array.from(new Set(params.months.filter(m => BLUEPRINT_LIMITS.MONTH_PATTERN.test(m)))).sort();
+  if (validMonths.length === 0) return [];
+  if (validMonths.length === 1) {
+    return buildMonthlyRekap(
+      params.pegawaiList,
+      params.absensiList,
+      params.pengajuanList,
+      validMonths[0],
+      params.liburList || [],
+      params.dailySchedule,
+      params.todayStr,
+      params.defaultJamPulang || '14:00',
+      params.scheduleOverrides,
+      params.staffShifts
+    );
+  }
+
+  const acc = new Map<
+    string,
+    {
+      base: RekapRow;
+      totalKerjaMenit: number;
+      estimatedPairedDays: number;
+    }
+  >();
+
+  for (const month of validMonths) {
+    const monthly = buildMonthlyRekap(
+      params.pegawaiList,
+      params.absensiList,
+      params.pengajuanList,
+      month,
+      params.liburList || [],
+      params.dailySchedule,
+      params.todayStr,
+      params.defaultJamPulang || '14:00',
+      params.scheduleOverrides,
+      params.staffShifts
+    );
+    for (const row of monthly) {
+      const monthKerja = row.totalKerjaMenit || 0;
+      const monthAvg = row.rataRataKerjaMenit || 0;
+      const estPaired = monthAvg > 0 && monthKerja > 0 ? Math.max(1, Math.round(monthKerja / monthAvg)) : 0;
+
+      const existing = acc.get(row.pegawaiId);
+      if (!existing) {
+        acc.set(row.pegawaiId, {
+          base: { ...row },
+          totalKerjaMenit: monthKerja,
+          estimatedPairedDays: estPaired
+        });
+      } else {
+        existing.base.totalHadir += row.totalHadir;
+        existing.base.tepatWaktu += row.tepatWaktu;
+        existing.base.terlambat += row.terlambat;
+        existing.base.totalTerlambatMenit += row.totalTerlambatMenit;
+        existing.base.totalIzin += row.totalIzin;
+        existing.base.totalAlpa += row.totalAlpa;
+        existing.base.hariKerja += row.hariKerja;
+        existing.base.pulangCepatCount = (existing.base.pulangCepatCount || 0) + (row.pulangCepatCount || 0);
+        existing.base.totalPulangCepatMenit =
+          (existing.base.totalPulangCepatMenit || 0) + (row.totalPulangCepatMenit || 0);
+        existing.totalKerjaMenit += monthKerja;
+        existing.estimatedPairedDays += estPaired;
+      }
+    }
+  }
+
+  return Array.from(acc.values()).map(({ base, totalKerjaMenit, estimatedPairedDays }) => {
+    const hariKerja = Math.max(1, base.hariKerja);
+    const persentase = Math.min(100, Math.round((base.totalHadir / hariKerja) * 100));
+    const rataRataKerjaMenit =
+      estimatedPairedDays > 0 ? Math.round(totalKerjaMenit / estimatedPairedDays) : 0;
+    const skorDisiplin = computeDisciplineScore({
+      persentase,
+      tepatWaktu: base.tepatWaktu,
+      totalHadir: base.totalHadir,
+      terlambat: base.terlambat,
+      totalTerlambatMenit: base.totalTerlambatMenit,
+      totalAlpa: base.totalAlpa,
+      pulangCepatCount: base.pulangCepatCount,
+      totalIzin: base.totalIzin
+    });
+    return {
+      ...base,
+      persentase,
+      totalKerjaMenit,
+      rataRataKerjaMenit,
+      skorDisiplin,
+      predikatDisiplin: getDisciplinePredicate(skorDisiplin)
+    };
+  });
 }
 
 export function buildEmployeeDisciplineRanking(
@@ -1278,10 +1496,26 @@ export function buildEmployeeDisciplineRanking(
         : row.totalIzin > 0 && row.totalAlpa === 0
           ? 100
           : 0;
+    const skorDisiplin =
+      row.skorDisiplin ??
+      computeDisciplineScore({
+        persentase: row.persentase,
+        tepatWaktu: row.tepatWaktu,
+        totalHadir: row.totalHadir,
+        terlambat: row.terlambat,
+        totalTerlambatMenit: row.totalTerlambatMenit,
+        totalAlpa: row.totalAlpa,
+        pulangCepatCount: row.pulangCepatCount,
+        totalIzin: row.totalIzin
+      });
+    const predikat = row.predikatDisiplin ?? getDisciplinePredicate(skorDisiplin);
     return {
       ...row,
       rank: 0,
-      ketepatanPct
+      ketepatanPct,
+      skorDisiplin,
+      predikat,
+      predikatDisiplin: predikat
     };
   });
 
@@ -1300,8 +1534,9 @@ export function buildEmployeeDisciplineRanking(
         a.nama.localeCompare(b.nama)
       );
     }
-    // TOP_DISCIPLINE: highest attendance %, highest on-time %, fewest late minutes, fewest alpa
+    // TOP_DISCIPLINE: highest discipline score, highest attendance %, highest on-time %, fewest late minutes, fewest alpa
     return (
+      b.skorDisiplin - a.skorDisiplin ||
       b.persentase - a.persentase ||
       b.ketepatanPct - a.ketepatanPct ||
       a.totalTerlambatMenit - b.totalTerlambatMenit ||

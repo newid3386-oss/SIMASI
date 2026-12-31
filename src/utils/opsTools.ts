@@ -79,6 +79,165 @@ export function buildQrGatePayload(dateStr: string, dailyCode: string): string {
   return `${QR_GATE_PREFIX}|${dateStr}|${dailyCode}`;
 }
 
+export const QR_ROTATION_INTERVAL_MS = 30_000;
+export const QR_DYNAMIC_PREFIX = 'SDNT6R';
+
+/** Returns the active 30-second rotation time-slot index for a given timestamp. */
+export function getQrRotationSlot(nowMs = Date.now()): number {
+  return Math.floor(Math.max(0, nowMs) / QR_ROTATION_INTERVAL_MS);
+}
+
+/** Returns remaining seconds (1..30) before the current 30-second slot rotates. */
+export function getQrSlotRemainingSeconds(nowMs = Date.now()): number {
+  const safeMs = Math.max(0, nowMs);
+  const elapsedSec = Math.floor((safeMs % QR_ROTATION_INTERVAL_MS) / 1000);
+  return Math.max(1, 30 - elapsedSec);
+}
+
+/** Deterministic 6-digit code derived from (secretCode, YYYY-MM-DD, 30-second slot). */
+export function computeRotatingQrCode(secretCode: string, dateStr: string, slot: number): string {
+  const cleanSecret = (secretCode || '').trim();
+  if (cleanSecret.length < 6 || !DATE_PATTERN.test(dateStr) || !Number.isFinite(slot) || slot < 0) {
+    return '';
+  }
+  const input = `${QR_DYNAMIC_PREFIX}::${cleanSecret}::${dateStr}::${Math.floor(slot)}`;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b1;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 ^= ch + ((i + 1) * 31);
+    h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+  }
+  const mixed = ((h1 ^ (h2 >>> 7)) >>> 0) % 1000000;
+  return String(mixed).padStart(6, '0');
+}
+
+/** Formats the 30-second rotating payload encoded inside the school-gate kiosk QR code. */
+export function buildRotatingQrPayload(dateStr: string, slot: number, code: string): string {
+  return `${QR_DYNAMIC_PREFIX}|${dateStr}|${Math.floor(slot)}|${code}`;
+}
+
+/** Parses rotating (`SDNT6R|YYYY-MM-DD|slot|123456`), static daily (`SDNT6|YYYY-MM-DD|123456`), or raw 6-digit code. */
+export function parseRotatingQrInput(raw: string): {
+  kind: 'ROTATING' | 'DAILY' | 'CODE';
+  date?: string;
+  slot?: number;
+  code: string;
+} | null {
+  const trimmed = (raw || '').trim().toUpperCase();
+  if (!trimmed) return null;
+  if (trimmed.includes('|')) {
+    const parts = trimmed.split('|').map(p => p.trim());
+    if (parts.length === 4 && parts[0] === QR_DYNAMIC_PREFIX) {
+      if (!DATE_PATTERN.test(parts[1]) || !/^\d+$/.test(parts[2]) || !/^\d{6}$/.test(parts[3])) {
+        return null;
+      }
+      return {
+        kind: 'ROTATING',
+        date: parts[1],
+        slot: Number(parts[2]),
+        code: parts[3]
+      };
+    }
+    if (parts.length === 3 && parts[0] === QR_GATE_PREFIX) {
+      if (!DATE_PATTERN.test(parts[1]) || !/^\d{6}$/.test(parts[2])) return null;
+      return { kind: 'DAILY', date: parts[1], code: parts[2] };
+    }
+    return null;
+  }
+  const digits = trimmed.replace(/\s+/g, '');
+  if (!/^\d{6}$/.test(digits)) return null;
+  return { kind: 'CODE', code: digits };
+}
+
+/**
+ * Verifies scanned QR text or typed 6-digit code against rotating 30-second slots (±1 slot tolerance)
+ * and optionally daily static codes as fallback.
+ */
+export function verifyRotatingQrGateInput(
+  rawInput: string,
+  secretCode: string,
+  todayDateStr: string,
+  nowMs = Date.now(),
+  options?: { allowDailyFallback?: boolean }
+): { valid: boolean; mode?: 'ROTATING_30S' | 'DAILY_CODE'; reason?: string } {
+  const dailyExpected = computeDailyQrCode(secretCode, todayDateStr);
+  if (!dailyExpected) {
+    return { valid: false, reason: 'Konfigurasi QR Gerbang sekolah belum aktif.' };
+  }
+  const parsed = parseRotatingQrInput(rawInput);
+  if (!parsed) {
+    return {
+      valid: false,
+      reason: 'Format kode QR tidak valid. Pindai QR Kios atau masukkan 6 digit kode yang tampil.'
+    };
+  }
+  if (parsed.date && parsed.date !== todayDateStr) {
+    return {
+      valid: false,
+      reason: `QR Code ini berlaku untuk tanggal ${parsed.date}, bukan hari ini (${todayDateStr}).`
+    };
+  }
+
+  const currentSlot = getQrRotationSlot(nowMs);
+  const graceSlots = [currentSlot, Math.max(0, currentSlot - 1), currentSlot + 1];
+  const allowDailyFallback = options?.allowDailyFallback !== false;
+
+  if (parsed.kind === 'ROTATING' && parsed.slot !== undefined) {
+    const slotDiff = Math.abs(parsed.slot - currentSlot);
+    const expectedForSlot = computeRotatingQrCode(secretCode, todayDateStr, parsed.slot);
+    if (parsed.code !== expectedForSlot) {
+      return { valid: false, reason: 'Tanda tangan kode QR Kios tidak cocok dengan kunci sekolah.' };
+    }
+    if (slotDiff > 1) {
+      return {
+        valid: false,
+        reason:
+          'Kode QR Kios sudah kedaluwarsa (>30 detik). Pindai atau masukkan kode terbaru yang tampil di tablet sekolah.'
+      };
+    }
+    return { valid: true, mode: 'ROTATING_30S' };
+  }
+
+  if (parsed.kind === 'DAILY') {
+    if (!allowDailyFallback) {
+      return {
+        valid: false,
+        reason: 'Kios mewajibkan QR dinamis 30 detik terbaru.'
+      };
+    }
+    if (parsed.code !== dailyExpected) {
+      return { valid: false, reason: 'Kode QR Gerbang harian tidak cocok atau sudah diperbarui admin.' };
+    }
+    return { valid: true, mode: 'DAILY_CODE' };
+  }
+
+  // Raw 6-digit code: prioritize active rotating slots first, then daily code if enabled.
+  for (const s of graceSlots) {
+    if (parsed.code === computeRotatingQrCode(secretCode, todayDateStr, s)) {
+      return { valid: true, mode: 'ROTATING_30S' };
+    }
+  }
+  if (allowDailyFallback && parsed.code === dailyExpected) {
+    return { valid: true, mode: 'DAILY_CODE' };
+  }
+  // Check whether typed 6 digits was a recently expired rotating slot (up to 10 minutes ago)
+  for (let back = 2; back <= 20; back++) {
+    const oldSlot = currentSlot - back;
+    if (oldSlot < 0) break;
+    if (parsed.code === computeRotatingQrCode(secretCode, todayDateStr, oldSlot)) {
+      return {
+        valid: false,
+        reason:
+          'Kode 6 digit kios sudah kedaluwarsa (>30 detik). Lihat kode terbaru di layar tablet sekolah.'
+      };
+    }
+  }
+  return { valid: false, reason: 'Kode QR Gerbang tidak cocok atau sudah kedaluwarsa.' };
+}
+
 /** Parses either a full QR payload (`SDNT6|YYYY-MM-DD|123456`) or a raw 6-digit code. */
 export function parseQrGateInput(raw: string): { date?: string; code: string } | null {
   const trimmed = (raw || '').trim().toUpperCase();
@@ -119,6 +278,7 @@ export function verifyQrGateInput(
   }
   return { valid: true };
 }
+
 
 /** Normalizes Indonesian phone numbers and constructs a one-tap WhatsApp deep link. */
 export function buildWhatsAppDirectUrl(phone: string | undefined, message: string): string {
@@ -1450,3 +1610,76 @@ export function validateStaffShiftForm(params: {
   }
   return { valid: true, reason: '' };
 }
+
+export const CLIENT_DEVICE_ID_STORAGE_KEY = 'smasi_device_id';
+
+/** Generates an 8-character uppercase alphanumeric device fingerprint identifier. */
+export function generateShortDeviceId(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = new Uint8Array(8);
+  if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.getRandomValues === 'function') {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 8; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  let id = '';
+  for (let i = 0; i < 8; i++) {
+    id += chars[bytes[i] % chars.length];
+  }
+  return id;
+}
+
+/** Reads or initializes the persistent device identifier in browser localStorage. */
+export function getOrCreateClientDeviceId(): string {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const existing = (localStorage.getItem(CLIENT_DEVICE_ID_STORAGE_KEY) || '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9_-]/g, '');
+      if (existing.length >= 6 && existing.length <= 24) {
+        return existing;
+      }
+      const created = generateShortDeviceId();
+      localStorage.setItem(CLIENT_DEVICE_ID_STORAGE_KEY, created);
+      return created;
+    }
+  } catch {
+    // Fallback if storage is disabled
+  }
+  return generateShortDeviceId();
+}
+
+/** Appends `[DEV:XXXXXXXX]` safely inside BLUEPRINT_LIMITS.DEVICE_MAX (300 chars). */
+export function formatDeviceWithTag(
+  userAgent: string,
+  deviceId: string,
+  maxLen = 300
+): string {
+  const cleanId = (deviceId || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, '')
+    .slice(0, 24);
+  const cleanUa = String(userAgent || 'Browser')
+    .replace(/\[DEV:[A-Z0-9_-]{4,24}\]/gi, '')
+    .trim()
+    .replace(/\s+/g, ' ');
+  if (!cleanId) {
+    return (cleanUa || 'Browser').slice(0, maxLen);
+  }
+  const suffix = ` [DEV:${cleanId}]`;
+  const allowedUaLen = Math.max(0, maxLen - suffix.length);
+  const truncatedUa = (cleanUa || 'Browser').slice(0, allowedUaLen).trim();
+  return `${truncatedUa}${suffix}`.slice(0, maxLen);
+}
+
+/** Extracts normalized `DEV:XXXXXXXX` tag from an attendance `device` string, or empty string if absent. */
+export function extractDeviceTag(deviceStr?: string): string {
+  const match = String(deviceStr || '').match(/\[DEV:([A-Z0-9_-]{4,24})\]/i);
+  if (!match?.[1]) return '';
+  return `DEV:${match[1].toUpperCase()}`;
+}
+

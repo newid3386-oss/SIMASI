@@ -11,6 +11,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  Smartphone,
   WifiOff
 } from 'lucide-react';
 import { AttendanceReviewStatus } from '../../types';
@@ -22,7 +23,7 @@ import {
   summarizeFlaggedQueue
 } from '../../utils/flaggedAttendance';
 import { bulkReviewAttendanceRecords, reviewAttendanceRecord } from '../../services/firestoreService';
-import { extractActionErrorMessage, isMonthLocked } from '../../utils/opsTools';
+import { extractActionErrorMessage, extractDeviceTag, isMonthLocked } from '../../utils/opsTools';
 import type { AdminPanelContext } from './useAdminPanel';
 
 export default function FlaggedReviewTab({ ctx }: { ctx: AdminPanelContext }) {
@@ -177,9 +178,11 @@ export default function FlaggedReviewTab({ ctx }: { ctx: AdminPanelContext }) {
         ? MapPin
         : code === 'OFFLINE_QUEUE'
           ? WifiOff
-          : code === 'TERLAMBAT' || code === 'PULANG_CEPAT'
-            ? Clock
-            : AlertTriangle;
+          : code === 'TITIP_ABSEN_SUSPECT'
+            ? Smartphone
+            : code === 'TERLAMBAT' || code === 'PULANG_CEPAT'
+              ? Clock
+              : AlertTriangle;
     return (
       <span
         key={code}
@@ -202,15 +205,15 @@ export default function FlaggedReviewTab({ ctx }: { ctx: AdminPanelContext }) {
   return (
     <div className="space-y-4">
       {/* Header & KPI Strip */}
-      <div className={`rounded-3xl p-5 sm:p-6 border shadow-sm space-y-4 ${cardClass}`}>
+      <div className={`rounded-2xl p-5 sm:p-6 border shadow-xs space-y-4 ${cardClass}`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg sm:text-xl font-bold flex items-center gap-2">
+            <h2 className="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
               <ShieldAlert className="w-5 h-5 text-amber-500" />
               Antrian Tinjauan Absensi Khusus
             </h2>
             <p className={`text-xs mt-0.5 ${muted}`}>
-              Periksa absensi luar radius, keterlambatan, pulang cepat, antrian offline, atau akurasi GPS rendah lalu verifikasi atau tandai.
+              Periksa absensi luar radius, indikasi titip absen (1 perangkat dipakai &ge; 2 akun), keterlambatan, pulang cepat, atau GPS rendah lalu verifikasi atau tandai.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
@@ -227,7 +230,7 @@ export default function FlaggedReviewTab({ ctx }: { ctx: AdminPanelContext }) {
               </span>
             )}
             <span
-              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold tabular-nums ${
                 summary.pending > 0
                   ? 'bg-amber-500 text-white'
                   : darkMode
@@ -240,29 +243,33 @@ export default function FlaggedReviewTab({ ctx }: { ctx: AdminPanelContext }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-center">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-center tabular-nums">
           <div className={`p-3 rounded-2xl border ${darkMode ? 'bg-slate-800/60 border-slate-700' : 'bg-amber-50 border-amber-100'}`}>
-            <p className="text-[10px] font-bold uppercase text-amber-600">Menunggu</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600">Menunggu</p>
             <p className="text-lg font-extrabold">{summary.pending}</p>
           </div>
           <div className={`p-3 rounded-2xl border ${darkMode ? 'bg-slate-800/60 border-slate-700' : 'bg-red-50 border-red-100'}`}>
-            <p className="text-[10px] font-bold uppercase text-red-600">Luar Radius</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-red-600">Luar Radius</p>
             <p className="text-lg font-extrabold">{summary.outsideArea}</p>
           </div>
+          <div className={`p-3 rounded-2xl border ${darkMode ? 'bg-slate-800/60 border-slate-700' : 'bg-rose-50 border-rose-100'}`}>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-rose-600">Titip Absen</p>
+            <p className="text-lg font-extrabold">{summary.deviceShared}</p>
+          </div>
           <div className={`p-3 rounded-2xl border ${darkMode ? 'bg-slate-800/60 border-slate-700' : 'bg-orange-50 border-orange-100'}`}>
-            <p className="text-[10px] font-bold uppercase text-orange-600">Terlambat</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-orange-600">Terlambat</p>
             <p className="text-lg font-extrabold">{summary.late}</p>
           </div>
           <div className={`p-3 rounded-2xl border ${darkMode ? 'bg-slate-800/60 border-slate-700' : 'bg-rose-50 border-rose-100'}`}>
-            <p className="text-[10px] font-bold uppercase text-rose-600">Pulang Cepat</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-rose-600">Pulang Cepat</p>
             <p className="text-lg font-extrabold">{summary.earlyCheckout}</p>
           </div>
           <div className={`p-3 rounded-2xl border ${darkMode ? 'bg-slate-800/60 border-slate-700' : 'bg-sky-50 border-sky-100'}`}>
-            <p className="text-[10px] font-bold uppercase text-sky-600">Offline</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-sky-600">Offline</p>
             <p className="text-lg font-extrabold">{summary.offlineQueued}</p>
           </div>
           <div className={`p-3 rounded-2xl border ${darkMode ? 'bg-slate-800/60 border-slate-700' : 'bg-emerald-50 border-emerald-100'}`}>
-            <p className="text-[10px] font-bold uppercase text-emerald-600">Terverifikasi</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Terverifikasi</p>
             <p className="text-lg font-extrabold">{summary.verified}</p>
           </div>
         </div>
@@ -404,7 +411,7 @@ export default function FlaggedReviewTab({ ctx }: { ctx: AdminPanelContext }) {
 
       {/* Queue List */}
       {filtered.length === 0 ? (
-        <div className={`rounded-3xl p-8 border text-center ${cardClass}`}>
+        <div className={`rounded-2xl p-8 border shadow-xs text-center ${cardClass}`}>
           <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2" />
           <p className="font-bold text-sm">Tidak ada absensi yang perlu ditinjau</p>
           <p className={`text-xs mt-1 ${muted}`}>
@@ -420,10 +427,11 @@ export default function FlaggedReviewTab({ ctx }: { ctx: AdminPanelContext }) {
             const isOfflinePreview = r.absenId.startsWith('off_');
             const isPeriodLocked = isMonthLocked(r.bulan, lockedMonths);
             const isChecked = selectedIds.includes(r.absenId);
+            const deviceTag = extractDeviceTag(r.device);
             return (
               <div
                 key={r.absenId}
-                className={`rounded-2xl p-4 border shadow-sm space-y-3 transition ${cardClass} ${
+                className={`rounded-2xl p-4 border shadow-xs space-y-3 transition ${cardClass} ${
                   isChecked ? 'ring-2 ring-emerald-500/60' : ''
                 }`}
               >
@@ -495,8 +503,13 @@ export default function FlaggedReviewTab({ ctx }: { ctx: AdminPanelContext }) {
                           {item.reviewState === 'MENUNGGU' ? 'Perlu Tinjauan' : item.reviewState}
                         </span>
                       </div>
-                      <p className={`text-xs ${muted}`}>
-                        {r.unit} • {r.tanggal} pukul <span className="font-mono font-bold">{r.waktuLokal}</span> • Jarak {r.jarakM} m (GPS ±{r.akurasiM} m)
+                      <p className={`text-xs tabular-nums ${muted}`}>
+                        {r.unit} &bull; {r.tanggal} pukul <span className="font-mono font-bold">{r.waktuLokal}</span> &bull; Jarak {r.jarakM} m (GPS &plusmn;{r.akurasiM} m)
+                        {deviceTag && (
+                          <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-md font-mono text-[10px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            {deviceTag}
+                          </span>
+                        )}
                       </p>
                       <div className="flex flex-wrap gap-1.5 pt-0.5">
                         {item.flags.map(f => renderFlagChip(f.code, f.label, f.severity))}

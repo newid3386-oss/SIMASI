@@ -5,6 +5,7 @@ import {
   buildDailyTrends,
   buildEmployeeDisciplineRanking,
   buildMonthlyRekap,
+  buildPeriodRekap,
   buildPersonalCalendarMonth,
   buildPersonalReminderWhatsAppMessage,
   buildRekapUnitSummary,
@@ -16,6 +17,7 @@ import {
   checkHolidayOrOffDay,
   checkLeaveScheduleConflicts,
   computeCorrectionAttendanceEval,
+  computeDisciplineScore,
   computeLeaveQuotaSummary,
   computeScaledImageDimensions,
   computeTodayWorkDuration,
@@ -32,7 +34,9 @@ import {
   formatWorkDuration,
   getCorrectionDecisionNotificationKey,
   getDecisionNotificationKey,
+  getDisciplinePredicate,
   getEffectiveDaySchedule,
+  getPeriodMonths,
   getUnseenCorrectionDecisions,
   getUnseenLeaveDecisions,
   haversineDistance,
@@ -1819,6 +1823,86 @@ test('isBootstrappedAdminEmail matches newid3386@gmail.com case-insensitively an
   assert.equal(isBootstrappedAdminEmail(''), false);
   assert.equal(isBootstrappedAdminEmail(null), false);
 });
+
+test('computeDisciplineScore, getDisciplinePredicate, getPeriodMonths, and buildPeriodRekap aggregate multi-month stats accurately', () => {
+  assert.equal(
+    computeDisciplineScore({
+      persentase: 100,
+      tepatWaktu: 20,
+      totalHadir: 20,
+      terlambat: 0,
+      totalTerlambatMenit: 0,
+      totalAlpa: 0,
+      pulangCepatCount: 0
+    }),
+    100
+  );
+  assert.equal(getDisciplinePredicate(92), 'Sangat Baik');
+  assert.equal(getDisciplinePredicate(80), 'Baik');
+  assert.equal(getDisciplinePredicate(65), 'Cukup');
+  assert.equal(getDisciplinePredicate(45), 'Perlu Pembinaan');
+
+  const genap = getPeriodMonths('2026', 'SEMESTER_GENAP');
+  assert.equal(genap.months.length, 6);
+  assert.equal(genap.months[0], '2026-01');
+  assert.equal(genap.months[5], '2026-06');
+
+  const ganjil = getPeriodMonths('2026', 'SEMESTER_GANJIL');
+  assert.equal(ganjil.months[0], '2026-07');
+  assert.equal(ganjil.months[5], '2026-12');
+
+  const tahunan = getPeriodMonths('2026', 'TAHUNAN');
+  assert.equal(tahunan.months.length, 12);
+
+  const emp: Pegawai = {
+    pegawaiId: 'p_sem',
+    userId: 'u_sem',
+    nama: 'Ahmad Fauzi',
+    nipNik: '19880101',
+    jabatan: 'Guru Kelas',
+    unit: 'Dewan Guru',
+    email: 'ahmad@example.com',
+    telepon: '0812',
+    status: 'AKTIF'
+  };
+
+  const logs: Absensi[] = [
+    {
+      absenId: 'm1', tanggal: '2026-01-05', bulan: '2026-01', userId: 'u_sem', nama: 'Ahmad Fauzi',
+      unit: 'Dewan Guru', jabatan: 'Guru Kelas', jenis: 'MASUK', waktuIso: '2026-01-05T00:00:00Z',
+      waktuLokal: '06:50', statusKehadiran: 'TEPAT_WAKTU', terlambatMenit: 0,
+      lat: 0, lng: 0, akurasiM: 10, jarakM: 5, statusLokasi: 'DALAM_AREA', fotoData: '', ttdData: '', catatan: '', device: ''
+    },
+    {
+      absenId: 'm2', tanggal: '2026-02-02', bulan: '2026-02', userId: 'u_sem', nama: 'Ahmad Fauzi',
+      unit: 'Dewan Guru', jabatan: 'Guru Kelas', jenis: 'MASUK', waktuIso: '2026-02-02T00:30:00Z',
+      waktuLokal: '07:30', statusKehadiran: 'TERLAMBAT', terlambatMenit: 15,
+      lat: 0, lng: 0, akurasiM: 10, jarakM: 5, statusLokasi: 'DALAM_AREA', fotoData: '', ttdData: '', catatan: '', device: ''
+    }
+  ];
+
+  const periodRows = buildPeriodRekap({
+    pegawaiList: [emp],
+    absensiList: logs,
+    pengajuanList: [],
+    months: ['2026-01', '2026-02'],
+    dailySchedule: DEFAULT_DAILY_SCHEDULE,
+    todayStr: '2026-03-01'
+  });
+
+  assert.equal(periodRows.length, 1);
+  assert.equal(periodRows[0].totalHadir, 2);
+  assert.equal(periodRows[0].tepatWaktu, 1);
+  assert.equal(periodRows[0].terlambat, 1);
+  assert.equal(periodRows[0].totalTerlambatMenit, 15);
+  assert.equal(typeof periodRows[0].skorDisiplin, 'number');
+  assert.ok(periodRows[0].predikatDisiplin);
+
+  const ranked = buildEmployeeDisciplineRanking(periodRows);
+  assert.equal(ranked[0].skorDisiplin, periodRows[0].skorDisiplin);
+  assert.equal(ranked[0].predikat, periodRows[0].predikatDisiplin);
+});
+
 
 
 

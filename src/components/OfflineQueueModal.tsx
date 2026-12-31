@@ -40,7 +40,7 @@ export default function OfflineQueueModal({
     >
       <div
         onClick={e => e.stopPropagation()}
-        className={`w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border shadow-2xl max-h-[85vh] flex flex-col ${
+        className={`w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl border shadow-2xl max-h-[85vh] flex flex-col ${
           darkMode ? 'bg-slate-900 border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900'
         }`}
       >

@@ -11,7 +11,7 @@ export default function PegawaiTab({ ctx }: { ctx: AdminPanelContext }) {
   return (
         <div className="space-y-6">
           {canManageAdmin && (
-            <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-4 ${cardClass}`}>
+            <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-4 ${cardClass}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-lg font-bold">
                   {empForm.pegawaiId ? 'Edit Data Pegawai' : 'Tambah Data Pegawai'}
@@ -144,11 +144,11 @@ export default function PegawaiTab({ ctx }: { ctx: AdminPanelContext }) {
             </div>
           )}
 
-          <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-4 overflow-x-auto ${cardClass}`}>
+          <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-4 overflow-x-auto ${cardClass}`}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 className="text-lg font-bold">Daftar Data Pegawai</h3>
-                <p className={`text-xs ${muted}`}>
+                <p className={`text-xs tabular-nums ${muted}`}>
                   Aktif: <strong className="text-emerald-600">{pegawaiStatusCounts.aktif}</strong> • Nonaktif:{' '}
                   <strong className="text-slate-500">{pegawaiStatusCounts.nonaktif}</strong> • Total: {pegawaiStatusCounts.total}. Pegawai nonaktif tidak masuk hitungan monitoring & rekap harian.
                 </p>
@@ -201,7 +201,7 @@ export default function PegawaiTab({ ctx }: { ctx: AdminPanelContext }) {
 
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className={`border-b text-xs uppercase ${darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-600'}`}>
+                <tr className={`border-b text-[11px] font-bold uppercase tracking-wider ${darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-600'}`}>
                   <th className="p-3">Nama</th>
                   <th className="p-3">NIP / NIK</th>
                   <th className="p-3">Jabatan</th>
@@ -228,7 +228,7 @@ export default function PegawaiTab({ ctx }: { ctx: AdminPanelContext }) {
                       } ${p.status === 'NONAKTIF' ? 'opacity-65' : ''}`}
                     >
                       <td className="p-3 font-semibold">{p.nama}</td>
-                      <td className="p-3 font-mono text-xs">{p.nipNik}</td>
+                      <td className="p-3 font-mono text-xs tabular-nums">{p.nipNik}</td>
                       <td className="p-3 text-xs">{p.jabatan}</td>
                       <td className="p-3 text-xs">{p.unit}</td>
                       <td className="p-3">
@@ -292,7 +292,7 @@ export default function PegawaiTab({ ctx }: { ctx: AdminPanelContext }) {
             </table>
           </div>
 
-          <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-4 overflow-x-auto ${cardClass}`}>
+          <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-4 overflow-x-auto ${cardClass}`}>
             <div>
               <h3 className="text-lg font-bold">Akun Pengguna & Delegasi Peran</h3>
               <p className={`text-xs ${muted}`}>
@@ -351,7 +351,7 @@ export default function PegawaiTab({ ctx }: { ctx: AdminPanelContext }) {
 
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className={`border-b text-xs uppercase ${darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-600'}`}>
+                <tr className={`border-b text-[11px] font-bold uppercase tracking-wider ${darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-600'}`}>
                   <th className="p-3">Nama</th>
                   <th className="p-3">Unit</th>
                   <th className="p-3">Peran Saat Ini</th>
@@ -447,7 +447,7 @@ export default function PegawaiTab({ ctx }: { ctx: AdminPanelContext }) {
           </div>
 
           {canManageDelegation && (
-            <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-4 ${cardClass}`}>
+            <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-4 ${cardClass}`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h3 className="text-lg font-bold flex items-center gap-2">
@@ -573,7 +573,7 @@ export default function PegawaiTab({ ctx }: { ctx: AdminPanelContext }) {
           )}
 
           {canManageAdmin && (
-            <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-4 ${cardClass}`}>
+            <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-4 ${cardClass}`}>
               <div>
                 <h3 className="text-lg font-bold flex items-center gap-2">
                   <CalendarClock className="w-5 h-5 text-emerald-600" /> Jadwal / Shift Khusus Per Pegawai
@@ -742,7 +742,7 @@ export default function PegawaiTab({ ctx }: { ctx: AdminPanelContext }) {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs sm:text-sm">
                     <thead>
-                      <tr className={`border-b text-xs uppercase ${darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-600'}`}>
+                      <tr className={`border-b text-[11px] font-bold uppercase tracking-wider ${darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-600'}`}>
                         <th className="p-2.5">Pegawai &amp; Label</th>
                         <th className="p-2.5">Jam Kerja</th>
                         <th className="p-2.5">Periode &amp; Hari</th>

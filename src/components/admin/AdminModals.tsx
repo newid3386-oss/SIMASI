@@ -17,13 +17,13 @@ export default function AdminModals({ ctx }: { ctx: AdminPanelContext }) {
         >
           <div
             onClick={e => e.stopPropagation()}
-            className={`max-w-2xl w-full rounded-3xl border shadow-2xl overflow-hidden ${cardClass}`}
+            className={`max-w-2xl w-full rounded-2xl border shadow-2xl overflow-hidden ${cardClass}`}
           >
             <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 dark:border-slate-800">
               <div className="min-w-0">
                 <h4 className="font-bold text-sm truncate">{zoomMedia.title}</h4>
                 {zoomMedia.subtitle && (
-                  <p className={`text-xs truncate ${muted}`}>{zoomMedia.subtitle}</p>
+                  <p className={`text-xs truncate tabular-nums ${muted}`}>{zoomMedia.subtitle}</p>
                 )}
               </div>
               <button
@@ -58,11 +58,11 @@ export default function AdminModals({ ctx }: { ctx: AdminPanelContext }) {
           <form
             onClick={e => e.stopPropagation()}
             onSubmit={handleQuickCorrectSubmit}
-            className={`max-w-md w-full rounded-3xl border shadow-2xl p-6 space-y-4 ${cardClass}`}
+            className={`max-w-md w-full rounded-2xl border shadow-2xl p-6 space-y-4 ${cardClass}`}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h4 className="font-bold text-base">
+                <h4 className="font-bold text-base tabular-nums">
                   Koreksi {quickCorrectTarget.jenis === 'PULANG' ? 'Pulang' : 'Hadir'} Cepat ({todayInfo.tanggal})
                 </h4>
                 <p className={`text-xs ${muted}`}>

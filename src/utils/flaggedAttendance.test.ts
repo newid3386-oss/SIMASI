@@ -193,6 +193,49 @@ describe('flagged attendance detection', () => {
     assert.equal(filterFlaggedQueue(queue, { search: 'tugas luar' }).length, 1);
     assert.equal(filterFlaggedQueue(queue, { search: 'tendik', flagCode: 'LUAR_AREA' }).length, 1);
   });
+
+  it('detects TITIP_ABSEN_SUSPECT only when two distinct accounts share a device tag on the same date', () => {
+    const sameUserMasuk = makeAbsensi({
+      absenId: 'u1_m',
+      userId: 'user_1',
+      nama: 'Budi Santoso',
+      device: 'Chrome Android [DEV:ABCD1234]'
+    });
+    const sameUserPulang = makeAbsensi({
+      absenId: 'u1_p',
+      userId: 'user_1',
+      nama: 'Budi Santoso',
+      jenis: 'PULANG',
+      statusKehadiran: 'PULANG',
+      waktuLokal: '14:15',
+      device: 'Chrome Android [DEV:ABCD1234]'
+    });
+    const otherDayUser = makeAbsensi({
+      absenId: 'u2_otherday',
+      tanggal: '2026-03-07',
+      userId: 'user_2',
+      nama: 'Siti Aminah',
+      device: 'Chrome Android [DEV:ABCD1234]'
+    });
+
+    // Different days or same user must NOT trigger shared-device flag
+    assert.equal(
+      buildFlaggedAttendanceQueue([sameUserMasuk, sameUserPulang, otherDayUser], baseConfig).length,
+      0
+    );
+
+    const sameDayOtherUser = makeAbsensi({
+      absenId: 'u2_sameday',
+      tanggal: '2026-03-06',
+      userId: 'user_2',
+      nama: 'Siti Aminah',
+      device: 'Chrome Android [DEV:ABCD1234]'
+    });
+    const queue = buildFlaggedAttendanceQueue([sameUserMasuk, sameDayOtherUser], baseConfig);
+    assert.equal(queue.length, 2);
+    assert.equal(queue[0].flags.some(f => f.code === 'TITIP_ABSEN_SUSPECT'), true);
+    assert.equal(summarizeFlaggedQueue(queue).deviceShared, 2);
+  });
 });
 
 describe('individual attendance card PDF', () => {

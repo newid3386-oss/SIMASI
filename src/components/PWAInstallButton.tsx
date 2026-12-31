@@ -16,8 +16,8 @@ export default function PWAInstallButton({ variant = 'header' }: PWAInstallButto
 
   const buttonClass =
     variant === 'card'
-      ? 'w-full py-2.5 px-4 rounded-2xl border border-emerald-600/30 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-bold inline-flex items-center justify-center gap-2 transition'
-      : 'px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition whitespace-nowrap';
+      ? 'w-full min-h-[42px] py-2.5 px-4 rounded-xl border border-emerald-600/30 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:hover:bg-emerald-950 dark:text-emerald-200 text-xs font-bold inline-flex items-center justify-center gap-2 transition'
+      : 'px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition whitespace-nowrap';
 
   if (isInstallable) {
     return (

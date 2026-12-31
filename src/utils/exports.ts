@@ -14,9 +14,11 @@ import {
 } from '../types';
 import {
   buildRekapUnitSummary,
+  computeDisciplineScore,
   EmployeeDisciplineRow,
   formatAuditTimestamp,
-  formatWorkDuration
+  formatWorkDuration,
+  getDisciplinePredicate
 } from './attendance';
 import { detectPdfImageFormat, isValidBrandingImageDataUrl } from './branding';
 
@@ -53,13 +55,17 @@ export function buildExcelWorkbookBytes(
   rekap: RekapRow[],
   absensi: Absensi[],
   month: string,
-  schoolName: string
+  schoolName: string,
+  options?: { months?: string[]; periodLabel?: string }
 ): ArrayBuffer {
   const wb = XLSX.utils.book_new();
+  const displayPeriod = options?.periodLabel || month;
+  const monthFilterSet =
+    options?.months && options.months.length > 0 ? new Set(options.months) : null;
 
   const summaryRows = [
     [`REKAPITULASI KEHADIRAN PEGAWAI - ${schoolName.toUpperCase()}`],
-    [`Periode: ${month}`],
+    [`Periode: ${displayPeriod}`],
     [],
     [
       'No',
@@ -78,27 +84,46 @@ export function buildExcelWorkbookBytes(
       'Total Jam Kerja',
       'Rata-Rata / Hari',
       'Pulang Cepat (Kali)',
-      'Menit Pulang Cepat'
+      'Menit Pulang Cepat',
+      'Skor Disiplin',
+      'Predikat Disiplin'
     ],
-    ...rekap.map((item, idx) => [
-      idx + 1,
-      item.nama,
-      item.nipNik,
-      item.jabatan,
-      item.unit,
-      item.hariKerja,
-      item.totalHadir,
-      item.tepatWaktu,
-      item.terlambat,
-      item.totalTerlambatMenit,
-      item.totalIzin,
-      item.totalAlpa,
-      `${item.persentase}%`,
-      formatWorkDuration(item.totalKerjaMenit),
-      formatWorkDuration(item.rataRataKerjaMenit),
-      item.pulangCepatCount ?? 0,
-      item.totalPulangCepatMenit ?? 0
-    ])
+    ...rekap.map((item, idx) => {
+      const score =
+        item.skorDisiplin ??
+        computeDisciplineScore({
+          persentase: item.persentase,
+          tepatWaktu: item.tepatWaktu,
+          totalHadir: item.totalHadir,
+          terlambat: item.terlambat,
+          totalTerlambatMenit: item.totalTerlambatMenit,
+          totalAlpa: item.totalAlpa,
+          pulangCepatCount: item.pulangCepatCount,
+          totalIzin: item.totalIzin
+        });
+      const predikat = item.predikatDisiplin ?? getDisciplinePredicate(score);
+      return [
+        idx + 1,
+        item.nama,
+        item.nipNik,
+        item.jabatan,
+        item.unit,
+        item.hariKerja,
+        item.totalHadir,
+        item.tepatWaktu,
+        item.terlambat,
+        item.totalTerlambatMenit,
+        item.totalIzin,
+        item.totalAlpa,
+        `${item.persentase}%`,
+        formatWorkDuration(item.totalKerjaMenit),
+        formatWorkDuration(item.rataRataKerjaMenit),
+        item.pulangCepatCount ?? 0,
+        item.totalPulangCepatMenit ?? 0,
+        score,
+        predikat
+      ];
+    })
   ];
 
   const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
@@ -119,12 +144,14 @@ export function buildExcelWorkbookBytes(
     { wch: 15 },
     { wch: 16 },
     { wch: 17 },
+    { wch: 18 },
+    { wch: 13 },
     { wch: 18 }
   ];
   XLSX.utils.book_append_sheet(wb, wsSummary, 'Rekap Bulanan');
 
   const monthLogs = absensi
-    .filter(a => a.bulan === month)
+    .filter(a => (monthFilterSet ? monthFilterSet.has(a.bulan) : a.bulan === month))
     .sort((a, b) => (a.tanggal + a.waktuLokal).localeCompare(b.tanggal + b.waktuLokal));
 
   const logRows = [
@@ -175,16 +202,17 @@ export function downloadMonthlyExcel(
   rekap: RekapRow[],
   absensi: Absensi[],
   month: string,
-  schoolName: string
+  schoolName: string,
+  options?: { months?: string[]; periodLabel?: string; fileCode?: string }
 ): void {
-  const bytes = buildExcelWorkbookBytes(rekap, absensi, month, schoolName);
+  const bytes = buildExcelWorkbookBytes(rekap, absensi, month, schoolName, options);
   const blob = new Blob([bytes], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `rekap_absensi_${month}.xlsx`;
+  a.download = `rekap_absensi_${options?.fileCode || month}.xlsx`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -197,10 +225,12 @@ export function downloadMonthlyPdf(
   config: SchoolConfig,
   printedBy: string,
   kepsekName = 'Kepala Sekolah',
-  branding?: SchoolBranding
+  branding?: SchoolBranding,
+  options?: { periodLabel?: string; fileCode?: string }
 ): void {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
+  const displayPeriod = options?.periodLabel || month;
 
   // Official Header
   doc.setFillColor(6, 78, 59);
@@ -232,7 +262,7 @@ export function downloadMonthlyPdf(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(15, 23, 42);
-  doc.text(`LAPORAN REKAPITULASI KEHADIRAN PEGAWAI — PERIODE ${month}`, pageWidth / 2, 42, {
+  doc.text(`LAPORAN REKAPITULASI KEHADIRAN PEGAWAI — PERIODE ${displayPeriod.toUpperCase()}`, pageWidth / 2, 42, {
     align: 'center'
   });
 
@@ -244,12 +274,33 @@ export function downloadMonthlyPdf(
     rekap.length > 0
       ? Math.round(rekap.reduce((s, r) => s + r.persentase, 0) / rekap.length)
       : 0;
+  const avgScore =
+    rekap.length > 0
+      ? Math.round(
+          rekap.reduce(
+            (s, r) =>
+              s +
+              (r.skorDisiplin ??
+                computeDisciplineScore({
+                  persentase: r.persentase,
+                  tepatWaktu: r.tepatWaktu,
+                  totalHadir: r.totalHadir,
+                  terlambat: r.terlambat,
+                  totalTerlambatMenit: r.totalTerlambatMenit,
+                  totalAlpa: r.totalAlpa,
+                  pulangCepatCount: r.pulangCepatCount,
+                  totalIzin: r.totalIzin
+                })),
+            0
+          ) / rekap.length
+        )
+      : 0;
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(51, 65, 85);
   doc.text(
-    `Jam Masuk: ${config.jamMasuk} (${config.timezone})  |  Toleransi: ${config.toleransiMenit} menit  |  Ringkasan: ${totalHadir} hadir (${totalTepat} tepat waktu, ${totalTelat} terlambat), ${totalIzin} izin/cuti, rata-rata ${avgPct}%`,
+    `Jam Masuk: ${config.jamMasuk} (${config.timezone})  |  Ringkasan: ${totalHadir} hadir (${totalTepat} tepat, ${totalTelat} telat), ${totalIzin} izin/cuti  |  Rata-rata Hadir ${avgPct}% • Skor Disiplin ${avgScore}/100`,
     pageWidth / 2,
     48,
     { align: 'center' }
@@ -272,33 +323,50 @@ export function downloadMonthlyPdf(
         'Alpa',
         'Jam Kerja',
         'Pulang Cepat',
-        'Persentase'
+        'Hadir %',
+        'Skor Disiplin'
       ]
     ],
     body:
       rekap.length > 0
-        ? rekap.map((row, idx) => [
-            idx + 1,
-            row.nama,
-            row.nipNik,
-            row.jabatan,
-            row.unit,
-            `${row.totalHadir}/${row.hariKerja}`,
-            row.tepatWaktu,
-            row.terlambat,
-            row.totalTerlambatMenit > 0 ? `${row.totalTerlambatMenit}m` : '0',
-            row.totalIzin,
-            row.totalAlpa,
-            formatWorkDuration(row.totalKerjaMenit),
-            (row.pulangCepatCount || 0) > 0
-              ? `${row.pulangCepatCount}x (${row.totalPulangCepatMenit || 0}m)`
-              : '0',
-            `${row.persentase}%`
-          ])
-        : [['-', 'Belum ada data pegawai aktif untuk periode ini', '', '', '', '', '', '', '', '', '', '', '', '']],
+        ? rekap.map((row, idx) => {
+            const score =
+              row.skorDisiplin ??
+              computeDisciplineScore({
+                persentase: row.persentase,
+                tepatWaktu: row.tepatWaktu,
+                totalHadir: row.totalHadir,
+                terlambat: row.terlambat,
+                totalTerlambatMenit: row.totalTerlambatMenit,
+                totalAlpa: row.totalAlpa,
+                pulangCepatCount: row.pulangCepatCount,
+                totalIzin: row.totalIzin
+              });
+            const predikat = row.predikatDisiplin ?? getDisciplinePredicate(score);
+            return [
+              idx + 1,
+              row.nama,
+              row.nipNik,
+              row.jabatan,
+              row.unit,
+              `${row.totalHadir}/${row.hariKerja}`,
+              row.tepatWaktu,
+              row.terlambat,
+              row.totalTerlambatMenit > 0 ? `${row.totalTerlambatMenit}m` : '0',
+              row.totalIzin,
+              row.totalAlpa,
+              formatWorkDuration(row.totalKerjaMenit),
+              (row.pulangCepatCount || 0) > 0
+                ? `${row.pulangCepatCount}x (${row.totalPulangCepatMenit || 0}m)`
+                : '0',
+              `${row.persentase}%`,
+              `${score} (${predikat})`
+            ];
+          })
+        : [['-', 'Belum ada data pegawai aktif untuk periode ini', '', '', '', '', '', '', '', '', '', '', '', '', '']],
     styles: {
-      fontSize: 8,
-      cellPadding: 2.5,
+      fontSize: 7.5,
+      cellPadding: 2.2,
       textColor: [30, 41, 59],
       lineColor: [203, 213, 225],
       lineWidth: 0.15
@@ -310,7 +378,7 @@ export function downloadMonthlyPdf(
       halign: 'center'
     },
     columnStyles: {
-      0: { halign: 'center', cellWidth: 9 },
+      0: { halign: 'center', cellWidth: 8 },
       5: { halign: 'center' },
       6: { halign: 'center' },
       7: { halign: 'center' },
@@ -319,12 +387,13 @@ export function downloadMonthlyPdf(
       10: { halign: 'center' },
       11: { halign: 'center' },
       12: { halign: 'center' },
-      13: { halign: 'center', fontStyle: 'bold' }
+      13: { halign: 'center', fontStyle: 'bold' },
+      14: { halign: 'center', fontStyle: 'bold' }
     },
     alternateRowStyles: {
       fillColor: [240, 253, 244]
     },
-    margin: { left: 14, right: 14 }
+    margin: { left: 12, right: 12 }
   });
 
   const unitSummary = buildRekapUnitSummary(rekap);
@@ -432,7 +501,7 @@ export function downloadMonthlyPdf(
   doc.text('Operator / Admin Absensi', pageWidth - 95, sigY + 5);
   doc.text(printedBy, pageWidth - 95, sigY + 24);
 
-  doc.save(`rekap_absensi_${month}.pdf`);
+  doc.save(`rekap_absensi_${options?.fileCode || month}.pdf`);
 }
 
 export function downloadJsonBackup(data: Record<string, unknown>): void {
@@ -1480,24 +1549,43 @@ export function buildDisciplineExcelBytes(
       'Izin / Cuti',
       'Alpa',
       'Kehadiran (%)',
-      'Ketepatan Waktu (%)'
+      'Ketepatan Waktu (%)',
+      'Skor Disiplin (0-100)',
+      'Predikat Disiplin'
     ],
-    ...rows.map(r => [
-      r.rank,
-      r.nama,
-      r.nipNik,
-      r.unit,
-      r.jabatan || '-',
-      r.hariKerja,
-      r.totalHadir,
-      r.tepatWaktu,
-      r.terlambat,
-      r.totalTerlambatMenit,
-      r.totalIzin,
-      r.totalAlpa,
-      r.persentase,
-      r.ketepatanPct
-    ])
+    ...rows.map(r => {
+      const skor =
+        r.skorDisiplin ??
+        computeDisciplineScore({
+          persentase: r.persentase,
+          tepatWaktu: r.tepatWaktu,
+          totalHadir: r.totalHadir,
+          terlambat: r.terlambat,
+          totalTerlambatMenit: r.totalTerlambatMenit,
+          totalAlpa: r.totalAlpa,
+          pulangCepatCount: r.pulangCepatCount,
+          totalIzin: r.totalIzin
+        });
+      const predikat = r.predikat ?? r.predikatDisiplin ?? getDisciplinePredicate(skor);
+      return [
+        r.rank,
+        r.nama,
+        r.nipNik,
+        r.unit,
+        r.jabatan || '-',
+        r.hariKerja,
+        r.totalHadir,
+        r.tepatWaktu,
+        r.terlambat,
+        r.totalTerlambatMenit,
+        r.totalIzin,
+        r.totalAlpa,
+        r.persentase,
+        r.ketepatanPct,
+        skor,
+        predikat
+      ];
+    })
   ];
 
   const ws = XLSX.utils.aoa_to_sheet(data);
@@ -1515,6 +1603,8 @@ export function buildDisciplineExcelBytes(
     { wch: 11 },
     { wch: 8 },
     { wch: 14 },
+    { wch: 18 },
+    { wch: 18 },
     { wch: 18 }
   ];
   XLSX.utils.book_append_sheet(wb, ws, 'Disiplin Pegawai');
@@ -1524,7 +1614,8 @@ export function buildDisciplineExcelBytes(
 export function downloadDisciplineExcel(
   rows: EmployeeDisciplineRow[],
   month: string,
-  schoolName: string
+  schoolName: string,
+  fileCode?: string
 ): void {
   const bytes = buildDisciplineExcelBytes(rows, month, schoolName);
   const blob = new Blob([bytes], {
@@ -1533,7 +1624,7 @@ export function downloadDisciplineExcel(
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `disiplin_pegawai_${month}.xlsx`;
+  a.download = `disiplin_pegawai_${fileCode || month}.xlsx`;
   document.body.appendChild(a);
   a.click();
   a.remove();

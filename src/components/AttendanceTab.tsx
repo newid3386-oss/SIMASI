@@ -12,10 +12,10 @@ import {
   UserCheck,
   Zap
 } from 'lucide-react';
-import QrGateFallbackPanel from './QrGateFallbackPanel';
+import QrGateFallbackPanel, { QrVerificationMode } from './QrGateFallbackPanel';
 
 const GeofenceMap = lazy(() => import('./GeofenceMap'));
-import { Absensi, HariLibur, QrGateConfig, SchoolConfig, StaffShiftOverride, UserProfile } from '../types';
+import { Absensi, BLUEPRINT_LIMITS, HariLibur, QrGateConfig, SchoolConfig, StaffShiftOverride, UserProfile } from '../types';
 import {
   checkHolidayOrOffDay,
   EARLY_CHECKOUT_NOTE_MIN_LEN,
@@ -34,8 +34,10 @@ import { estimateDataUrlBytes, pickCompressedDataUrl, TARGET_SELFIE_MAX_BYTES } 
 import {
   evaluateGpsCheckInEligibility,
   extractActionErrorMessage,
+  formatDeviceWithTag,
   formatGeolocationError,
   getCachedGoodGpsFix,
+  getOrCreateClientDeviceId,
   GpsFixSample,
   isMorningAttendanceWindow,
   MORNING_GOOD_GPS_MAX_AGE_MS,
@@ -201,6 +203,7 @@ export default function AttendanceTab({
   );
   const [loadedSavedSig, setLoadedSavedSig] = useState(false);
   const [qrVerified, setQrVerified] = useState(false);
+  const [qrMode, setQrMode] = useState<QrVerificationMode>('DAILY_CODE');
   const autoGpsTriedRef = useRef(false);
   const gpsReqIdRef = useRef(0);
   const gpsWatchIdRef = useRef<number | null>(null);
@@ -1060,6 +1063,7 @@ export default function AttendanceTab({
         setFormError('');
         setFormErrorField(null);
         setQrVerified(false);
+        setQrMode('DAILY_CODE');
         const canvas = canvasRef.current;
         const ctx = canvas?.getContext('2d');
         if (canvas && ctx) {
@@ -1070,6 +1074,12 @@ export default function AttendanceTab({
       };
 
       const activeGpsNoteTag = !qrVerified ? smartGpsResolution?.noteTag || '' : '';
+      const rawUa = typeof navigator !== 'undefined' ? navigator.userAgent : 'Browser';
+      const taggedDevice = formatDeviceWithTag(
+        rawUa,
+        getOrCreateClientDeviceId(),
+        BLUEPRINT_LIMITS.DEVICE_MAX
+      );
 
       const queueAndNotify = () => {
         const indoorTag =
@@ -1077,8 +1087,9 @@ export default function AttendanceTab({
           (!qrVerified && submitGpsCheck?.indoorFallbackActive
             ? `[Mode Indoor ±${Math.round(effectiveGps.accuracy)}m]`
             : '');
+        const qrTag = qrMode === 'ROTATING_30S' ? '[QR Dinamis 30d]' : '[QR Gerbang Terverifikasi]';
         const queuedCatatan = [
-          qrVerified ? '[QR Gerbang Terverifikasi]' : indoorTag,
+          qrVerified ? qrTag : indoorTag,
           catatan
         ]
           .filter(Boolean)
@@ -1096,8 +1107,9 @@ export default function AttendanceTab({
             fotoData: photoData,
             ttdData,
             catatan: queuedCatatan,
-            device: navigator.userAgent,
+            device: taggedDevice,
             verifiedByQrCode: qrVerified,
+            qrVerificationMode: qrVerified ? qrMode : undefined,
             indoorFallbackConfirmed,
             gpsNoteTag: activeGpsNoteTag || undefined
           }
@@ -1132,9 +1144,10 @@ export default function AttendanceTab({
           fotoData: photoData,
           ttdData,
           catatan,
-          device: navigator.userAgent,
+          device: taggedDevice,
           existingToday,
           verifiedByQrCode: qrVerified,
+          qrVerificationMode: qrVerified ? qrMode : undefined,
           indoorFallbackConfirmed,
           gpsNoteTag: activeGpsNoteTag || undefined,
           staffShifts
@@ -1179,7 +1192,7 @@ export default function AttendanceTab({
 
   const cardClass = darkMode
     ? 'bg-slate-900 border-slate-800 text-slate-100'
-    : 'bg-white border-slate-200 text-slate-900';
+    : 'bg-white border-slate-200/90 text-slate-900';
 
   const mutedText = darkMode ? 'text-slate-400' : 'text-slate-500';
 
@@ -1232,11 +1245,11 @@ export default function AttendanceTab({
   };
 
   return (
-    <div className={`max-w-2xl mx-auto rounded-3xl p-4 sm:p-6 border shadow-sm space-y-5 ${cardClass}`}>
+    <div className={`max-w-2xl mx-auto rounded-2xl p-4 sm:p-6 border shadow-xs space-y-5 ${cardClass}`}>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold">Catat Kehadiran</h2>
-          <p className={`text-sm ${mutedText}`}>
+          <h2 className="text-xl font-extrabold tracking-tight">Catat Kehadiran</h2>
+          <p className={`text-xs sm:text-sm mt-0.5 ${mutedText}`}>
             Ambil lokasi GPS, foto selfie otomatis hemat kuota, dan tanda tangan digital.
           </p>
         </div>
@@ -1245,28 +1258,28 @@ export default function AttendanceTab({
       {/* Quick Mobile Check-In Readiness Bar */}
       {!isInactive && (
         <div
-          className={`rounded-2xl p-3.5 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+          className={`rounded-xl p-3.5 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
             darkMode
-              ? 'bg-emerald-950/35 border-emerald-800/80'
-              : 'bg-emerald-50/80 border-emerald-200'
+              ? 'bg-emerald-950/30 border-emerald-800/80'
+              : 'bg-emerald-50/70 border-emerald-200'
           }`}
         >
           <div className="space-y-1.5">
-            <p className="text-xs font-extrabold uppercase tracking-wide text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
               <Zap className="w-3.5 h-3.5" /> Absen Cepat Mobile
             </p>
-            <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
-              <span className={`px-2 py-0.5 rounded-lg ${gpsReady ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'}`}>
-                {gpsReady ? '✓ GPS Siap' : gpsLoading ? '• Mencari GPS' : '• GPS'}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold tabular-nums">
+              <span className={gpsReady ? 'text-emerald-700 dark:text-emerald-400' : mutedText}>
+                {gpsReady ? '✓ GPS Siap' : gpsLoading ? '• Mencari GPS' : '○ GPS'}
               </span>
-              <span className={`px-2 py-0.5 rounded-lg ${photoReady ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'}`}>
-                {photoReady ? '✓ Selfie Siap' : '• Selfie'}
+              <span className={photoReady ? 'text-emerald-700 dark:text-emerald-400' : mutedText}>
+                {photoReady ? '✓ Selfie Siap' : '○ Selfie'}
               </span>
-              <span className={`px-2 py-0.5 rounded-lg ${sigReady ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'}`}>
-                {sigReady ? '✓ TTD Siap' : '• TTD'}
+              <span className={sigReady ? 'text-emerald-700 dark:text-emerald-400' : mutedText}>
+                {sigReady ? '✓ TTD Siap' : '○ TTD'}
               </span>
               {noteRequired && (
-                <span className={`px-2 py-0.5 rounded-lg ${noteValid ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'}`}>
+                <span className={noteValid ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}>
                   {noteValid ? '✓ Catatan' : '! Catatan Wajib'}
                 </span>
               )}
@@ -1315,11 +1328,16 @@ export default function AttendanceTab({
           qrGateConfig={qrGateConfig}
           todayStr={getLocalDateAndTime(now, config.timezone).tanggal}
           verified={qrVerified}
-          onVerified={() => {
+          verifiedMode={qrMode}
+          onVerified={mode => {
             setQrVerified(true);
+            setQrMode(mode);
             setIndoorFallbackConfirmed(false);
           }}
-          onClear={() => setQrVerified(false)}
+          onClear={() => {
+            setQrVerified(false);
+            setQrMode('DAILY_CODE');
+          }}
           darkMode={darkMode}
           onToast={onToast}
           openTrigger={qrOpenTrigger}

@@ -6,13 +6,13 @@ import { AdminPanelContext } from './useAdminPanel';
 export default function MonitoringTab({ ctx }: { ctx: AdminPanelContext }) {
   const { config, pegawai, libur, darkMode, todayInfo, todaySchedule, canManageAdmin, monitoring, unitOptions, monitoringSummary, filteredMonitoringRows, missingNames, pendingCheckoutNames, reminderWaUrl, checkoutReminderWaUrl, cardClass, inputClass, muted, handleExportMonitoringExcel, handleExportMonitoringPdf, handleCopyPersonalReminder, handleCopyPersonalCheckoutReminder, handleCopyGroupCheckoutReminder, monSearch, setMonSearch, monUnit, setMonUnit, monStatus, setMonStatus, monCondition, setMonCondition, copiedReminderId, setQuickCorrectTarget, setQuickCorrectWaktu, setQuickCorrectAlasan } = ctx;
   return (
-        <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-5 ${cardClass}`}>
+        <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-5 ${cardClass}`}>
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
-              <h3 className="text-lg font-bold">
+              <h3 className="text-lg font-bold tabular-nums">
                 Monitoring Kehadiran Hari Ini ({todaySchedule.dayLabel}, {todayInfo.tanggal})
                 {monUnit !== 'ALL' && (
-                  <span className="ml-2 text-xs font-extrabold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 align-middle">
+                  <span className="ml-2 text-xs font-extrabold px-2.5 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 align-middle">
                     Unit: {monUnit}
                   </span>
                 )}
@@ -27,14 +27,14 @@ export default function MonitoringTab({ ctx }: { ctx: AdminPanelContext }) {
               <button
                 type="button"
                 onClick={handleExportMonitoringExcel}
-                className="px-3.5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap"
+                className="px-3.5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap"
               >
                 <FileSpreadsheet className="w-4 h-4" /> Excel (.xlsx)
               </button>
               <button
                 type="button"
                 onClick={handleExportMonitoringPdf}
-                className="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap"
+                className="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap"
               >
                 <Download className="w-4 h-4" /> PDF Harian
               </button>
@@ -43,7 +43,7 @@ export default function MonitoringTab({ ctx }: { ctx: AdminPanelContext }) {
                   href={reminderWaUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3.5 py-2.5 bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap"
+                  className="px-3.5 py-2.5 bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap tabular-nums"
                 >
                   <MessageSquare className="w-4 h-4" /> WA Masuk ({missingNames.length})
                 </a>
@@ -54,7 +54,7 @@ export default function MonitoringTab({ ctx }: { ctx: AdminPanelContext }) {
                     href={checkoutReminderWaUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="px-3.5 py-2.5 bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap"
+                    className="px-3.5 py-2.5 bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap tabular-nums"
                   >
                     <LogOut className="w-4 h-4" /> WA Pulang ({pendingCheckoutNames.length})
                   </a>
@@ -96,8 +96,8 @@ export default function MonitoringTab({ ctx }: { ctx: AdminPanelContext }) {
                     : 'bg-red-50 border-red-200'
               }`}
             >
-              <p className="text-xs font-bold uppercase text-red-600">Belum Absen</p>
-              <p className="text-2xl font-extrabold mt-1">{monitoringSummary.belumAbsen}</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-red-600">Belum Absen</p>
+              <p className="text-2xl font-extrabold mt-1 tabular-nums">{monitoringSummary.belumAbsen}</p>
             </button>
             <button
               type="button"
@@ -110,8 +110,8 @@ export default function MonitoringTab({ ctx }: { ctx: AdminPanelContext }) {
                     : 'bg-amber-50 border-amber-200'
               }`}
             >
-              <p className="text-xs font-bold uppercase text-amber-600">Terlambat</p>
-              <p className="text-2xl font-extrabold mt-1">{monitoringSummary.terlambat}</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-600">Terlambat</p>
+              <p className="text-2xl font-extrabold mt-1 tabular-nums">{monitoringSummary.terlambat}</p>
             </button>
             <button
               type="button"
@@ -124,8 +124,8 @@ export default function MonitoringTab({ ctx }: { ctx: AdminPanelContext }) {
                     : 'bg-sky-50 border-sky-200'
               }`}
             >
-              <p className="text-xs font-bold uppercase text-sky-600">Izin / Cuti</p>
-              <p className="text-2xl font-extrabold mt-1">{monitoringSummary.izin}</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-sky-600">Izin / Cuti</p>
+              <p className="text-2xl font-extrabold mt-1 tabular-nums">{monitoringSummary.izin}</p>
             </button>
             <button
               type="button"
@@ -138,8 +138,8 @@ export default function MonitoringTab({ ctx }: { ctx: AdminPanelContext }) {
                     : 'bg-emerald-50 border-emerald-200'
               }`}
             >
-              <p className="text-xs font-bold uppercase text-emerald-600">Hadir Tepat</p>
-              <p className="text-2xl font-extrabold mt-1">{monitoringSummary.hadirTepat}</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Hadir Tepat</p>
+              <p className="text-2xl font-extrabold mt-1 tabular-nums">{monitoringSummary.hadirTepat}</p>
             </button>
             <button
               type="button"
@@ -154,8 +154,8 @@ export default function MonitoringTab({ ctx }: { ctx: AdminPanelContext }) {
                     : 'bg-indigo-50 border-indigo-200'
               }`}
             >
-              <p className="text-xs font-bold uppercase text-indigo-600">Belum Pulang</p>
-              <p className="text-2xl font-extrabold mt-1">{monitoringSummary.belumPulang}</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Belum Pulang</p>
+              <p className="text-2xl font-extrabold mt-1 tabular-nums">{monitoringSummary.belumPulang}</p>
             </button>
             <button
               type="button"
@@ -170,8 +170,8 @@ export default function MonitoringTab({ ctx }: { ctx: AdminPanelContext }) {
                     : 'bg-rose-50 border-rose-200'
               }`}
             >
-              <p className="text-xs font-bold uppercase text-rose-600">Luar Radius</p>
-              <p className="text-2xl font-extrabold mt-1">{monitoringSummary.luarRadius}</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-rose-600">Luar Radius</p>
+              <p className="text-2xl font-extrabold mt-1 tabular-nums">{monitoringSummary.luarRadius}</p>
             </button>
           </div>
 
@@ -228,7 +228,7 @@ export default function MonitoringTab({ ctx }: { ctx: AdminPanelContext }) {
             <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr
-                  className={`border-b text-xs uppercase ${
+                  className={`border-b text-[11px] font-bold uppercase tracking-wider ${
                     darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-600'
                   }`}
                 >
@@ -283,41 +283,41 @@ export default function MonitoringTab({ ctx }: { ctx: AdminPanelContext }) {
                         <td className="p-3">
                           <div className="flex flex-wrap items-center gap-1.5">
                             {row.status === 'BELUM_ABSEN' ? (
-                              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-800 inline-flex items-center gap-1">
+                              <span className="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-red-100 text-red-800 inline-flex items-center gap-1">
                                 <UserX className="w-3 h-3" /> Belum Absen
                               </span>
                             ) : row.status === 'TERLAMBAT' ? (
-                              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                              <span className="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-amber-100 text-amber-800 tabular-nums">
                                 Terlambat ({row.terlambatMenit} mnt)
                               </span>
                             ) : row.status === 'IZIN' ? (
-                              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-800">
+                              <span className="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-sky-100 text-sky-800">
                                 {row.leaveJenis || 'Izin'}
                               </span>
                             ) : (
-                              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 inline-flex items-center gap-1">
+                              <span className="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800 inline-flex items-center gap-1">
                                 <UserCheck className="w-3 h-3" /> Tepat Waktu
                               </span>
                             )}
                             {row.belumPulang && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800">
+                              <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-indigo-100 text-indigo-800">
                                 Belum Pulang
                               </span>
                             )}
                             {row.luarRadius && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
+                              <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-rose-100 text-rose-800">
                                 Luar Radius
                               </span>
                             )}
                           </div>
                         </td>
-                        <td className="p-3 text-center text-xs font-mono">
+                        <td className="p-3 text-center text-xs font-mono tabular-nums">
                           {row.masukWaktu || '-'}
                         </td>
-                        <td className="p-3 text-center text-xs font-mono">
+                        <td className="p-3 text-center text-xs font-mono tabular-nums">
                           <div>{row.pulangWaktu || '-'}</div>
                           {(row.kerjaMenit || 0) > 0 && (
-                            <div className={`text-[10px] font-sans font-semibold ${muted}`}>
+                            <div className={`text-[10px] font-sans font-semibold tabular-nums ${muted}`}>
                               {formatWorkDuration(row.kerjaMenit)}
                             </div>
                           )}

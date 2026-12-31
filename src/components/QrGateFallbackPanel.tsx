@@ -1,13 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, QrCode, X } from 'lucide-react';
 import { QrGateConfig } from '../types';
-import { verifyQrGateInput } from '../utils/opsTools';
+import { verifyRotatingQrGateInput } from '../utils/opsTools';
+
+export type QrVerificationMode = 'ROTATING_30S' | 'DAILY_CODE';
 
 interface QrGateFallbackPanelProps {
   qrGateConfig: QrGateConfig;
   todayStr: string;
   verified: boolean;
-  onVerified: () => void;
+  verifiedMode?: QrVerificationMode;
+  onVerified: (mode: QrVerificationMode) => void;
   onClear: () => void;
   darkMode: boolean;
   onToast: (text: string, type: 'success' | 'error' | 'info') => void;
@@ -22,6 +25,7 @@ export default function QrGateFallbackPanel({
   qrGateConfig,
   todayStr,
   verified,
+  verifiedMode = 'DAILY_CODE',
   onVerified,
   onClear,
   darkMode,
@@ -81,14 +85,20 @@ export default function QrGateFallbackPanel({
       setErrorMsg('Masukkan 6 digit kode gerbang terlebih dahulu.');
       return;
     }
-    const res = verifyQrGateInput(raw, qrGateConfig.secretCode, todayStr);
+    const res = verifyRotatingQrGateInput(raw, qrGateConfig.secretCode, todayStr, Date.now());
     if (res.valid) {
+      const mode: QrVerificationMode = res.mode || 'DAILY_CODE';
       stopScanner();
       setErrorMsg('');
       setCodeInput('');
       setOpen(false);
-      onVerified();
-      onToast('QR Gerbang terverifikasi! Anda dapat melanjutkan absen meski GPS kurang akurat.', 'success');
+      onVerified(mode);
+      onToast(
+        mode === 'ROTATING_30S'
+          ? 'QR Kios Dinamis (30 detik) terverifikasi! Lanjutkan foto selfie dan tanda tangan.'
+          : 'QR Gerbang Sekolah terverifikasi! Anda dapat melanjutkan absen meski GPS kurang akurat.',
+        'success'
+      );
     } else {
       setErrorMsg(res.reason || 'Kode QR tidak valid.');
     }
@@ -162,7 +172,9 @@ export default function QrGateFallbackPanel({
       >
         <span className="inline-flex items-center gap-2 font-bold">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          QR Gerbang Sekolah Terverifikasi (cadangan GPS aktif)
+          {verifiedMode === 'ROTATING_30S'
+            ? 'QR Kios Dinamis 30d Terverifikasi (anti-titip & cadangan GPS aktif)'
+            : 'QR Gerbang Sekolah Terverifikasi (cadangan GPS aktif)'}
         </span>
         <button
           type="button"
@@ -206,7 +218,7 @@ export default function QrGateFallbackPanel({
       {open && (
         <div className="space-y-2.5 pt-1">
           <p className={`text-[11px] ${darkMode ? 'text-slate-300' : 'text-slate-600'}`}>
-            Pindai QR harian di meja piket/gerbang atau masukkan 6 digit kode hari ini ({todayStr}).
+            Pindai QR Kios dinamis 30 detik di tablet gerbang atau masukkan 6 digit kode hari ini ({todayStr}).
           </p>
 
           {scanning ? (

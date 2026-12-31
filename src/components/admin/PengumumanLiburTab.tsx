@@ -11,7 +11,7 @@ export default function PengumumanLiburTab({ ctx }: { ctx: AdminPanelContext }) 
 <>
 {ctx.subTab === 'pengumuman' && (
         <div className="space-y-6">
-          <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-4 ${cardClass}`}>
+          <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-4 ${cardClass}`}>
             <div>
               <h3 className="text-lg font-bold">Siarkan Pengumuman Sekolah</h3>
               <p className={`text-xs ${muted}`}>
@@ -86,7 +86,7 @@ export default function PengumumanLiburTab({ ctx }: { ctx: AdminPanelContext }) 
             </form>
           </div>
 
-          <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-3 ${cardClass}`}>
+          <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-3 ${cardClass}`}>
             <h3 className="text-lg font-bold">Riwayat &amp; Pelacakan Pembaca Pengumuman</h3>
             {pengumuman.length === 0 ? (
               <p className={`text-sm ${muted}`}>Belum ada pengumuman yang disiarkan.</p>
@@ -207,23 +207,23 @@ export default function PengumumanLiburTab({ ctx }: { ctx: AdminPanelContext }) 
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
                             {item.pinned && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-700 text-white inline-flex items-center gap-1">
+                              <span className="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-emerald-700 text-white inline-flex items-center gap-1">
                                 <Pin className="w-3 h-3" /> Disematkan
                               </span>
                             )}
                             {prio === 'MENDESAK' && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-red-600 text-white">
+                              <span className="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-red-600 text-white">
                                 Mendesak
                               </span>
                             )}
                             {prio === 'PENTING' && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500 text-white">
+                              <span className="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-amber-500 text-white">
                                 Penting
                               </span>
                             )}
                             <h4 className="font-bold text-sm">{item.judul}</h4>
                           </div>
-                          <span className="text-xs text-emerald-600 font-medium">{item.tanggal}</span>
+                          <span className="text-xs text-emerald-600 font-medium tabular-nums">{item.tanggal}</span>
                         </div>
                         <p className="text-xs whitespace-pre-line">{item.isi}</p>
 
@@ -378,7 +378,7 @@ export default function PengumumanLiburTab({ ctx }: { ctx: AdminPanelContext }) 
 {ctx.subTab === 'libur' && (
         <div className="space-y-6">
           {canManageAdmin && (
-            <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm space-y-4 ${cardClass}`}>
+            <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs space-y-4 ${cardClass}`}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <h3 className="text-lg font-bold">Tambah Hari Libur Nasional / Cuti Bersama</h3>
                 <div className="flex flex-wrap items-center gap-2">
@@ -505,11 +505,11 @@ export default function PengumumanLiburTab({ ctx }: { ctx: AdminPanelContext }) 
             </div>
           )}
 
-          <div className={`rounded-3xl p-4 sm:p-6 border shadow-sm overflow-x-auto ${cardClass}`}>
+          <div className={`rounded-2xl p-4 sm:p-6 border shadow-xs overflow-x-auto ${cardClass}`}>
             <h3 className="text-lg font-bold mb-3">Kalender Hari Libur Sekolah</h3>
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className={`border-b text-xs uppercase ${darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-600'}`}>
+                <tr className={`border-b text-[11px] font-bold uppercase tracking-wider ${darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-600'}`}>
                   <th className="p-3">Tanggal</th>
                   <th className="p-3">Keterangan</th>
                   {canManageAdmin && <th className="p-3 w-24">Hapus</th>}
@@ -518,7 +518,7 @@ export default function PengumumanLiburTab({ ctx }: { ctx: AdminPanelContext }) 
               <tbody>
                 {libur.map(l => (
                   <tr key={l.liburId} className={`border-b ${darkMode ? 'border-slate-800' : 'border-slate-100'}`}>
-                    <td className="p-3 font-mono font-bold text-emerald-600">{l.tanggal}</td>
+                    <td className="p-3 font-mono font-bold text-emerald-600 tabular-nums">{l.tanggal}</td>
                     <td className="p-3">{l.keterangan}</td>
                     {canManageAdmin && (
                       <td className="p-3">
