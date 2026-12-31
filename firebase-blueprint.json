@@ -1,0 +1,498 @@
+{
+  "entities": {
+    "SchoolConfig": {
+      "title": "SchoolConfig",
+      "description": "Global school geofencing, schedule, and lateness policy configuration",
+      "type": "object",
+      "properties": {
+        "schoolName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "schoolAddress": { "type": "string", "maxLength": 240 },
+        "schoolNpsn": { "type": "string", "maxLength": 32 },
+        "schoolCity": { "type": "string", "maxLength": 80 },
+        "kepsekNip": { "type": "string", "maxLength": 40 },
+        "schoolLat": { "type": "number" },
+        "schoolLng": { "type": "number" },
+        "schoolRadiusM": { "type": "number" },
+        "maxGpsAccuracyM": { "type": "number" },
+        "jamMasuk": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$", "maxLength": 5 },
+        "jamPulang": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$", "maxLength": 5 },
+        "toleransiMenit": { "type": "number" },
+        "allowOutsideGeofence": { "type": "boolean" },
+        "requireLiveCameraOnly": { "type": "boolean" },
+        "timezone": { "type": "string", "maxLength": 64 },
+        "kuotaCutiTahunan": { "type": "number" },
+        "dailySchedule": {
+          "type": "object",
+          "description": "Per-day work schedule keyed by mon, tue, wed, thu, fri, sat, sun",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "aktif": { "type": "boolean" },
+              "jamMasuk": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$", "maxLength": 5 },
+              "jamPulang": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$", "maxLength": 5 },
+              "toleransiMenit": { "type": "number" }
+            },
+            "required": ["aktif", "jamMasuk", "jamPulang", "toleransiMenit"]
+          }
+        },
+        "scheduleOverrides": {
+          "type": "array",
+          "description": "Date-range schedule overrides (e.g., Ramadan, exams, school events)",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+              "label": { "type": "string", "minLength": 2, "maxLength": 60 },
+              "startDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+              "endDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+              "jamMasuk": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$", "maxLength": 5 },
+              "jamPulang": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$", "maxLength": 5 },
+              "toleransiMenit": { "type": "number" }
+            },
+            "required": ["id", "label", "startDate", "endDate", "jamMasuk", "jamPulang", "toleransiMenit"]
+          }
+        },
+        "sheetsSpreadsheetId": { "type": "string", "pattern": "^[a-zA-Z0-9_-]*$", "maxLength": 128 },
+        "sheetsAutoBackup": { "type": "boolean" },
+        "sheetsLastSyncAt": { "type": "string", "maxLength": 40 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "schoolName",
+        "schoolLat",
+        "schoolLng",
+        "schoolRadiusM",
+        "maxGpsAccuracyM",
+        "jamMasuk",
+        "jamPulang",
+        "toleransiMenit",
+        "allowOutsideGeofence",
+        "timezone",
+        "kuotaCutiTahunan",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "SchoolBranding": {
+      "title": "SchoolBranding",
+      "description": "Custom school logo and official stamp image data URLs rendered on PDF reports",
+      "type": "object",
+      "properties": {
+        "schoolLogoData": { "type": "string", "maxLength": 100000 },
+        "schoolStampData": { "type": "string", "maxLength": 100000 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolLogoData", "schoolStampData", "updatedBy", "updatedAt"]
+    },
+    "PeriodLocks": {
+      "title": "PeriodLocks",
+      "description": "Locked monthly attendance closing periods (YYYY-MM) controlled by school management",
+      "type": "object",
+      "properties": {
+        "lockedMonths": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^\\d{4}-\\d{2}$", "maxLength": 7 },
+          "maxItems": 120
+        },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["lockedMonths", "updatedBy", "updatedAt"]
+    },
+    "QrGateConfig": {
+      "title": "QrGateConfig",
+      "description": "Daily rotating school-gate QR fallback seed configured by administrators",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "secretCode": { "type": "string", "minLength": 6, "maxLength": 32 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["enabled", "secretCode", "updatedBy", "updatedAt"]
+    },
+    "StaffShiftConfig": {
+      "title": "StaffShiftConfig",
+      "description": "Per-staff custom shift or duty schedule overrides (e.g., gate duty, extracurricular piket)",
+      "type": "object",
+      "properties": {
+        "shifts": {
+          "type": "array",
+          "maxItems": 120
+        },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shifts", "updatedBy", "updatedAt"]
+    },
+    "ApprovalDelegationConfig": {
+      "title": "ApprovalDelegationConfig",
+      "description": "Temporary approval delegation (Plh. Kepala Sekolah) active within a defined date window",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "delegateUid": { "type": "string", "maxLength": 128 },
+        "delegateNama": { "type": "string", "maxLength": 120 },
+        "delegateRole": {
+          "type": "string",
+          "enum": ["SUPERADMIN", "ADMIN", "KEPALA_SEKOLAH", "WAKIL_KEPALA_SEKOLAH", "PEGAWAI"]
+        },
+        "delegatorNama": { "type": "string", "maxLength": 120 },
+        "startDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "endDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "validFrom": { "type": "string", "format": "date-time" },
+        "validUntil": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "enabled",
+        "delegateUid",
+        "delegateNama",
+        "delegateRole",
+        "delegatorNama",
+        "startDate",
+        "endDate",
+        "reason",
+        "validFrom",
+        "validUntil",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public staff profile and RBAC role assignment keyed by Firebase Auth UID",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "nama": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "role": {
+          "type": "string",
+          "enum": ["SUPERADMIN", "ADMIN", "KEPALA_SEKOLAH", "WAKIL_KEPALA_SEKOLAH", "PEGAWAI"]
+        },
+        "jabatan": { "type": "string", "maxLength": 120 },
+        "unit": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["AKTIF", "NONAKTIF"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "nama", "role", "jabatan", "unit", "status", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document for an employee",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "nipNik": { "type": "string", "maxLength": 40 },
+        "telepon": { "type": "string", "maxLength": 30 },
+        "seenDecisionKeys": {
+          "type": "array",
+          "description": "Cross-device read state keys for processed leave/permit decisions",
+          "items": { "type": "string", "maxLength": 160 },
+          "maxItems": 100
+        },
+        "seenCorrectionKeys": {
+          "type": "array",
+          "description": "Cross-device read state keys for processed attendance correction decisions",
+          "items": { "type": "string", "maxLength": 160 },
+          "maxItems": 100
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "nipNik", "telepon", "updatedAt"]
+    },
+    "Pegawai": {
+      "title": "Pegawai",
+      "description": "Official school employee directory record",
+      "type": "object",
+      "properties": {
+        "pegawaiId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "nama": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "nipNik": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "jabatan": { "type": "string", "maxLength": 120 },
+        "unit": { "type": "string", "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 160 },
+        "telepon": { "type": "string", "maxLength": 30 },
+        "status": { "type": "string", "enum": ["AKTIF", "NONAKTIF"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["pegawaiId", "userId", "nama", "nipNik", "jabatan", "unit", "email", "telepon", "status", "createdAt", "updatedAt"]
+    },
+    "Absensi": {
+      "title": "Absensi",
+      "description": "Attendance check-in/check-out record with geofence validation and automatic lateness status",
+      "type": "object",
+      "properties": {
+        "absenId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "tanggal": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "bulan": { "type": "string", "pattern": "^\\d{4}-\\d{2}$", "maxLength": 7 },
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "nama": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "unit": { "type": "string", "maxLength": 80 },
+        "jabatan": { "type": "string", "maxLength": 120 },
+        "jenis": { "type": "string", "enum": ["MASUK", "PULANG"] },
+        "waktuIso": { "type": "string", "maxLength": 40 },
+        "waktuLokal": { "type": "string", "maxLength": 20 },
+        "statusKehadiran": { "type": "string", "enum": ["TEPAT_WAKTU", "TERLAMBAT", "PULANG"] },
+        "terlambatMenit": { "type": "number" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "akurasiM": { "type": "number" },
+        "jarakM": { "type": "number" },
+        "statusLokasi": { "type": "string", "enum": ["DALAM_AREA", "LUAR_AREA"] },
+        "fotoData": { "type": "string", "maxLength": 200000 },
+        "ttdData": { "type": "string", "maxLength": 120000 },
+        "catatan": { "type": "string", "maxLength": 400 },
+        "device": { "type": "string", "maxLength": 300 },
+        "reviewStatus": { "type": "string", "enum": ["TERVERIFIKASI", "DITANDAI"] },
+        "reviewNote": { "type": "string", "maxLength": 240 },
+        "reviewedBy": { "type": "string", "maxLength": 120 },
+        "reviewedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "absenId",
+        "tanggal",
+        "bulan",
+        "userId",
+        "nama",
+        "unit",
+        "jabatan",
+        "jenis",
+        "waktuIso",
+        "waktuLokal",
+        "statusKehadiran",
+        "terlambatMenit",
+        "lat",
+        "lng",
+        "akurasiM",
+        "jarakM",
+        "statusLokasi",
+        "fotoData",
+        "ttdData",
+        "catatan",
+        "device",
+        "createdAt"
+      ]
+    },
+    "Pengajuan": {
+      "title": "Pengajuan",
+      "description": "Employee leave, sick, permit, or external duty request",
+      "type": "object",
+      "properties": {
+        "pengajuanId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "nama": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "unit": { "type": "string", "maxLength": 80 },
+        "jenis": { "type": "string", "enum": ["IZIN", "SAKIT", "CUTI", "TUGAS_LUAR"] },
+        "tanggalMulai": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "tanggalSelesai": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "bulan": { "type": "string", "pattern": "^\\d{4}-\\d{2}$", "maxLength": 7 },
+        "alasan": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "status": { "type": "string", "enum": ["MENUNGGU", "DISETUJUI", "DITOLAK"] },
+        "catatanAdmin": { "type": "string", "maxLength": 400 },
+        "diprosesOleh": { "type": "string", "maxLength": 120 },
+        "fileName": { "type": "string", "maxLength": 160 },
+        "fileData": { "type": "string", "maxLength": 250000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "pengajuanId",
+        "userId",
+        "nama",
+        "unit",
+        "jenis",
+        "tanggalMulai",
+        "tanggalSelesai",
+        "bulan",
+        "alasan",
+        "status",
+        "catatanAdmin",
+        "diprosesOleh",
+        "fileName",
+        "fileData",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "KoreksiAbsen": {
+      "title": "KoreksiAbsen",
+      "description": "Employee self-service missed check-in/check-out correction request with photo evidence",
+      "type": "object",
+      "properties": {
+        "koreksiId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "nama": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "unit": { "type": "string", "maxLength": 80 },
+        "jabatan": { "type": "string", "maxLength": 120 },
+        "tanggal": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "bulan": { "type": "string", "pattern": "^\\d{4}-\\d{2}$", "maxLength": 7 },
+        "jenis": { "type": "string", "enum": ["MASUK", "PULANG"] },
+        "waktuLokal": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$", "maxLength": 5 },
+        "alasan": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "status": { "type": "string", "enum": ["MENUNGGU", "DISETUJUI", "DITOLAK"] },
+        "catatanAdmin": { "type": "string", "maxLength": 400 },
+        "diprosesOleh": { "type": "string", "maxLength": 120 },
+        "fileName": { "type": "string", "maxLength": 160 },
+        "fileData": { "type": "string", "maxLength": 250000 },
+        "absenId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "koreksiId",
+        "userId",
+        "nama",
+        "unit",
+        "jabatan",
+        "tanggal",
+        "bulan",
+        "jenis",
+        "waktuLokal",
+        "alasan",
+        "status",
+        "catatanAdmin",
+        "diprosesOleh",
+        "fileName",
+        "fileData",
+        "absenId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HariLibur": {
+      "title": "HariLibur",
+      "description": "National holidays and school leave dates",
+      "type": "object",
+      "properties": {
+        "liburId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "tanggal": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "keterangan": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["liburId", "tanggal", "keterangan", "createdAt"]
+    },
+    "Pengumuman": {
+      "title": "Pengumuman",
+      "description": "Official school announcements with priority, pinning, and staff read receipts",
+      "type": "object",
+      "properties": {
+        "pengumumanId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "judul": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "isi": { "type": "string", "minLength": 2, "maxLength": 1200 },
+        "tanggal": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "pembuat": { "type": "string", "maxLength": 120 },
+        "createdBy": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "pinned": { "type": "boolean" },
+        "prioritas": { "type": "string", "enum": ["BIASA", "PENTING", "MENDESAK"] },
+        "readBy": {
+          "type": "array",
+          "description": "Bounded list (max 200) of verified user UIDs who marked the announcement as read"
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["pengumumanId", "judul", "isi", "tanggal", "pembuat", "createdBy", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only system change and activity log",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "actorNama": { "type": "string", "maxLength": 120 },
+        "aksi": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "detail": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "userId", "actorNama", "aksi", "detail", "createdAt"]
+    },
+    "SeedSentinel": {
+      "title": "SeedSentinel",
+      "description": "Tracks one-time initialization of initial school records",
+      "type": "object",
+      "properties": {
+        "seeded": { "type": "boolean" },
+        "seededBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seeded", "seededBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/config/{configId}": {
+      "schema": { "$ref": "#/entities/SchoolConfig" },
+      "description": "Global school configuration document (configId = school)"
+    },
+    "/config/branding": {
+      "schema": { "$ref": "#/entities/SchoolBranding" },
+      "description": "School logo and official stamp assets for PDF letterhead and signatures"
+    },
+    "/config/period_locks": {
+      "schema": { "$ref": "#/entities/PeriodLocks" },
+      "description": "Locked monthly attendance closing periods"
+    },
+    "/config/qr_gate": {
+      "schema": { "$ref": "#/entities/QrGateConfig" },
+      "description": "Rotating school-gate QR fallback configuration"
+    },
+    "/config/staff_shifts": {
+      "schema": { "$ref": "#/entities/StaffShiftConfig" },
+      "description": "Per-staff custom shift or duty schedule overrides"
+    },
+    "/config/approval_delegation": {
+      "schema": { "$ref": "#/entities/ApprovalDelegationConfig" },
+      "description": "Temporary approval delegation when the principal is away"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles and RBAC roles keyed by Firebase Auth UID"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII subcollection (docId = info)"
+    },
+    "/pegawai/{pegawaiId}": {
+      "schema": { "$ref": "#/entities/Pegawai" },
+      "description": "School employee directory containing contact PII"
+    },
+    "/absensi/{absenId}": {
+      "schema": { "$ref": "#/entities/Absensi" },
+      "description": "Daily attendance records with geofence & automatic lateness verification"
+    },
+    "/pengajuan/{pengajuanId}": {
+      "schema": { "$ref": "#/entities/Pengajuan" },
+      "description": "Employee leave, sick, permit, and duty requests"
+    },
+    "/koreksi_absen/{koreksiId}": {
+      "schema": { "$ref": "#/entities/KoreksiAbsen" },
+      "description": "Employee self-service missed attendance correction claims"
+    },
+    "/libur/{liburId}": {
+      "schema": { "$ref": "#/entities/HariLibur" },
+      "description": "National holidays and school leave calendar"
+    },
+    "/pengumuman/{pengumumanId}": {
+      "schema": { "$ref": "#/entities/Pengumuman" },
+      "description": "Official school announcements"
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable system audit log entries"
+    },
+    "/meta/{metaId}": {
+      "schema": { "$ref": "#/entities/SeedSentinel" },
+      "description": "One-time seed sentinel document"
+    }
+  }
+}

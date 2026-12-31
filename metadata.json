@@ -1,0 +1,10 @@
+{
+  "name": "SMASI",
+  "description": "Sistem Informasi Kehadiran dan Manajemen Pegawai SD Negeri Tangerang 6 dengan Geofencing GPS, Tanda Tangan Digital, dan Persetujuan Cuti/Izin.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
